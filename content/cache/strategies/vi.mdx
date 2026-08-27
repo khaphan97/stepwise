@@ -1,0 +1,39 @@
+Năm cách mắc cùng ba cái hộp. Khác nhau ở chỗ ai nói chuyện với database, và
+vào lúc nào.
+
+<Viz id="cacheStrategies" />
+
+Hãy bước qua từng cái. Mỗi chiến lược chạy luồng của nó, rồi diễn đúng kiểu nó
+cắn bạn, rồi nói khi nào nó vẫn là lựa chọn đúng.
+
+## Đặt cạnh nhau
+
+| | Đọc | Ghi | Cắn bạn ở đâu | Chọn khi |
+|---|---|---|---|---|
+| **Cache-aside** | app hỏi cache rồi tới db | db, rồi xoá key | giá trị cũ có thể bị ghi lại sau lệnh xoá | mặc định — nặng đọc, cache chết vẫn sống |
+| **Read-through** | cache tự nạp khi trượt | — | cache chết là đọc hỏng luôn | bạn có cache hỗ trợ sẵn (CDN, DAX) |
+| **Write-through** | luôn mới | cache **và** db, mọi lần | trả cả hai chặng; cache đầy thứ chẳng ai đọc | đọc-ngay-sau-ghi buộc phải đúng |
+| **Write-behind** | luôn mới | cache, báo ok, đẩy sau | chết trong cửa sổ là mất dữ liệu | bộ đếm, analytics, ghi mất cũng rẻ |
+| **Refresh-ahead** | không bao giờ hết hạn | — | làm mới cả những key chẳng ai cần nữa | nhóm hot nhỏ, tính lại đắt |
+
+## Hai chỗ hay sập bẫy
+
+<Note kind="gotcha">
+**Cache-aside khi ghi: xoá, đừng set.** Gọi `cache.set` sau khi ghi db trông gọn
+hơn nhưng là một cuộc đua. Hai request xen kẽ, giá trị cũ rơi xuống sau cùng, và
+nó nằm đó trọn một TTL. `cache.del` không có cửa sổ đó.
+</Note>
+
+<Note kind="prod">
+**Write-behind là quyết định về mất dữ liệu, không phải về hiệu năng.** Người
+dùng đã được báo "đã lưu" trước khi có gì bền vững xảy ra. Ổn với bộ đếm lượt
+xem. Không ổn với thứ mà một con người sẽ phải gõ lại.
+</Note>
+
+## Rút ra
+
+- Cứ dùng cache-aside trừ khi có lý do cụ thể. Nó hỏng một cách nhẹ nhàng.
+- Read-through và write-through đẩy việc vào cache — và đẩy luôn các kiểu hỏng
+  của bạn vào đó.
+- Write-behind đổi độ bền lấy độ trễ. Hãy gọi tên cửa sổ đó trước khi ship.
+- Refresh-ahead xoá bỏ việc chờ, không xoá bỏ phần việc.

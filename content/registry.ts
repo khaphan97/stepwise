@@ -41,8 +41,8 @@ export const TOPICS: Record<TopicId, Topic> = {
       {
         slug: "why-cache",
         level: "basic",
-        minutes: 6,
-        viz: "cacheLatency",
+        minutes: 5,
+        viz: "cacheJourney",
         published: true,
       },
       {
@@ -50,6 +50,13 @@ export const TOPICS: Record<TopicId, Topic> = {
         level: "basic",
         minutes: 8,
         viz: "cacheEviction",
+        published: true,
+      },
+      {
+        slug: "strategies",
+        level: "basic",
+        minutes: 7,
+        viz: "cacheStrategies",
         published: true,
       },
       { slug: "http-caching", level: "basic", minutes: 9, published: false },

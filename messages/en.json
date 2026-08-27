@@ -76,6 +76,10 @@
         "title": "How a cache actually works",
         "summary": "The whole thing is four steps: look, hit, miss, store. Step through it once and the jargon stops being jargon."
       },
+      "strategies": {
+        "title": "Five ways to wire a cache",
+        "summary": "Cache-aside, read-through, write-through, write-behind, refresh-ahead — the flow for each, the specific way each one bites, and when it is still the right call."
+      },
       "http-caching": {
         "title": "The cache you already have",
         "summary": "Every browser ships one, and Cache-Control and ETag are how you talk to it. Most sites leave it switched off entirely by accident."
@@ -146,7 +150,10 @@
       "scale": "Scale",
       "humanScale": "Human scale (1ms = 1s)",
       "cacheTier": "Your cache is at",
-      "originTier": "The slow thing is at"
+      "originTier": "The slow thing is at",
+      "cacheAt": "Put the cache at",
+      "warm": "Cache is warm",
+      "strategy": "Strategy"
     },
     "options": {
       "policy": {
@@ -182,6 +189,31 @@
         "origin": "Origin, same continent",
         "overseas": "Origin, overseas",
         "thirdparty": "A third-party API"
+      },
+      "hop": {
+        "browser": "Browser",
+        "cdn": "CDN edge",
+        "app": "Your server",
+        "redis": "Redis",
+        "db": "Database"
+      },
+      "cacheAt": {
+        "none": "No cache anywhere",
+        "browser": "In the browser",
+        "cdn": "At the CDN edge",
+        "redis": "In Redis"
+      },
+      "strategy": {
+        "aside": "Cache-aside · lazy load",
+        "readThrough": "Read-through",
+        "writeThrough": "Write-through",
+        "writeBehind": "Write-behind · write-back",
+        "refreshAhead": "Refresh-ahead"
+      },
+      "node": {
+        "app": "APP",
+        "cache": "CACHE",
+        "db": "DATABASE"
       }
     },
     "metrics": {
@@ -201,7 +233,13 @@
       "originPeak": "peak concurrent",
       "speedup": "hit vs miss",
       "cacheHit": "on a hit",
-      "cacheMiss": "on a miss"
+      "cacheMiss": "on a miss",
+      "roundTrip": "round trip",
+      "saved": "path skipped",
+      "hops": "stops used",
+      "readCost": "a read",
+      "writeCost": "a write",
+      "lossWindow": "at risk"
     },
     "labels": {
       "cache": "CACHE",
@@ -217,7 +255,11 @@
       "miss": "MISS",
       "freq": "freq",
       "refBit": "ref",
-      "waiting": "waiting"
+      "waiting": "waiting",
+      "lost": "LOST",
+      "unsaved": "NOT SAVED",
+      "stale": "STALE",
+      "cached": "CACHED"
     },
     "cacheEviction": {
       "title": "Eviction policy on a live trace",
@@ -283,6 +325,105 @@
         "human": "IF 1 MILLISECOND WERE 1 SECOND",
         "real": "WHAT IT REALLY TAKES, LOG SCALE",
         "effective": "AVERAGE REQUEST · HIT RATIO {percent}%"
+      }
+    },
+    "cacheJourney": {
+      "title": "The path a request travels",
+      "note": {
+        "reach": "everything past this point never ran",
+        "cold": "the first request always pays full price",
+        "tradeoff": {
+          "none": "every request pays for every stop",
+          "browser": "fastest, and the one you cannot take back",
+          "cdn": "fast and purgeable — but shared by everyone",
+          "redis": "barely helps the page; keeps the database alive",
+          "cold": "a cold cache is not a cache yet"
+        }
+      },
+      "caption": {
+        "intro": "Five stops between a user and your data. Every one of them costs time, and every cache you add is a bet that you can stop early.",
+        "start": "The request starts in the browser. Nothing has left the machine yet.",
+        "hopTo": "Travelling to {hop}. That leg alone costs {ms}ms.",
+        "miss": "{hop} does not have it. Keep going.",
+        "hit": "{hop} has it. The request stops here, {ms}ms in.",
+        "reachedOrigin": "All the way to the database — {ms}ms, and every stop along the way did work that bought nothing.",
+        "neverTouched": "{count} stops were never touched at all. That absence, not the speed of any one box, is what a cache actually buys you.",
+        "fill": "On the way back, {where} keeps a copy. The next reader gets to stop there instead.",
+        "back": "The answer walks home. The user is waiting for this part too.",
+        "closeCold": "Cold cache: {ms}ms, the whole trip, plus the work of filling the cache on the way back. The first request after every deploy pays this.",
+        "close": {
+          "none": "No cache: {ms}ms on every request, forever. Every stop redoes the same work for the same answer.",
+          "browser": "{ms}ms — {saved}% of the path gone. Nothing is faster, and nothing is harder to take back: that copy sits on a machine you do not control until its TTL runs out.",
+          "cdn": "{ms}ms — {saved}% gone, and you can still purge it when it is wrong. The catch: an edge is shared, so nothing user-specific can live here.",
+          "redis": "{ms}ms — only {saved}% off the page, because crossing to your origin already cost 120ms. Redis is not there to make the page fast. It is there to stop the database falling over."
+        }
+      }
+    },
+    "cacheStrategies": {
+      "title": "Five ways to wire a cache",
+      "line": {
+        "aside": "your code owns the cache — including its bugs",
+        "readThrough": "the cache owns loading — and becomes a hard dependency",
+        "writeThrough": "always right on read, always slower on write",
+        "writeBehind": "fast writes, bought with a window where data can vanish",
+        "refreshAhead": "nobody ever waits — you just refresh things nobody wanted"
+      },
+      "caption": {
+        "aside": {
+          "read": "A read arrives. The app is in charge here — it will ask the cache itself.",
+          "look": "App asks the cache first.",
+          "miss": "Miss. This cache cannot load anything on its own; that is the app's job.",
+          "load": "So the app queries the database directly.",
+          "back": "The row comes back to the app.",
+          "fill": "The app writes it into the cache with a TTL. Only now is the cache worth anything.",
+          "hit": "The next read is served from the cache. One query just paid for many reads.",
+          "write": "Now a write. It goes to the database first.",
+          "stale": "And for a moment the cache still holds the old value. Every cache-aside app has this window.",
+          "evict": "So you delete the key rather than overwriting it. Deleting is safe under a race; setting is not.",
+          "risk": "The problem: two requests can interleave so that a stale value gets written back *after* the delete, and then sits there for a full TTL. Nothing in the code looks wrong.",
+          "fit": "Use it when: reads dominate, a short stale window is survivable, and you want the app to keep serving when the cache is down. This is the sensible default."
+        },
+        "readThrough": {
+          "ask": "The app asks the cache, and nothing else. It does not know a database exists.",
+          "miss": "Miss — but this cache knows how to fill itself.",
+          "load": "The cache queries the database on the app's behalf.",
+          "fill": "It stores the result before answering anyone.",
+          "serve": "Then answers. The app never saw a miss happen.",
+          "again": "The next read asks the exact same single question.",
+          "hit": "Hit. Same code path either way — no branching in your app at all.",
+          "risk": "The problem: the cache is now on the correctness path, not just the speed path. If it is down, reads fail outright — your app has no fallback, because it never had a database client.",
+          "fit": "Use it when: you want one code path for reads and you are using a cache that genuinely supports it — a CDN, a caching library, DAX in front of DynamoDB. Not something to hand-roll."
+        },
+        "writeThrough": {
+          "write": "A write arrives at the app.",
+          "toCache": "It goes into the cache first.",
+          "toDb": "Then straight through to the database, before anybody is told it worked.",
+          "ack": "Only now does the caller get an acknowledgement.",
+          "read": "A read immediately afterwards…",
+          "fresh": "…is guaranteed to be correct. No stale window at all, ever.",
+          "risk": "The problem: every write pays for both hops, and you fill the cache with things nobody may ever read. On a write-heavy workload that is cache cost for zero cache benefit.",
+          "fit": "Use it when: read-after-write has to be right — someone editing their own profile, a settings page, anything a user will immediately look at after changing it."
+        },
+        "writeBehind": {
+          "write": "A write arrives.",
+          "toCache": "It lands in the cache and goes onto a queue.",
+          "ack": "The caller is told 'ok' right now. One millisecond, not nine.",
+          "window": "But the database still does not have it. This gap is the whole strategy, and the whole risk.",
+          "flush": "Later the queue flushes — usually batched, which is also why it is fast.",
+          "safe": "Now it is durable. Everything between the ack and this moment was not.",
+          "risk": "The problem: if the cache dies inside that window, the data is gone and the user was already told it was saved. Batching means a failed flush loses many writes at once rather than one.",
+          "fit": "Use it when: write volume is high and a single write is cheap to lose — view counters, analytics events, last-seen timestamps, rate limits. Never for money, and never for anything a human would have to retype."
+        },
+        "refreshAhead": {
+          "hit": "A read arrives and the cache has it.",
+          "near": "But the TTL is nearly up. Normally the next reader would eat the miss.",
+          "serve": "Serve the current value immediately. Nobody waits for anything.",
+          "bg": "And refresh in the background, without awaiting it.",
+          "filled": "The value is replaced before it ever gets a chance to expire.",
+          "never": "So the expiry never arrives, and no reader ever pays for a recompute.",
+          "risk": "The problem: you are refreshing on a guess. Keys that were hot once and are now cold get refreshed forever, burning database work on data nobody will ask for again.",
+          "fit": "Use it when: you have a small, predictable hot set and recomputing is expensive — a homepage, a leaderboard, a pricing table. Pair it with a plain short TTL for everything else."
+        }
       }
     }
   },

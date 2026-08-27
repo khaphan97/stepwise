@@ -1,6 +1,8 @@
 import { evictionSim } from "./cache/eviction";
+import { journeySim } from "./cache/journey";
 import { latencySim } from "./cache/latency";
 import { stampedeSim } from "./cache/stampede";
+import { strategiesSim } from "./cache/strategies";
 import type { Sim } from "./types";
 
 /**
@@ -9,7 +11,9 @@ import type { Sim } from "./types";
  * thing) without duplicating anything.
  */
 export const SIMS = {
+  cacheJourney: journeySim,
   cacheLatency: latencySim,
+  cacheStrategies: strategiesSim,
   cacheEviction: evictionSim,
   cacheStampede: stampedeSim,
 } as const satisfies Record<string, Sim<unknown>>;

@@ -1,0 +1,39 @@
+Five ways to wire the same three boxes. The difference is who talks to the
+database, and when.
+
+<Viz id="cacheStrategies" />
+
+Step through each one. Every strategy plays its flow, then plays the specific
+way it bites, then says when it is still the right call.
+
+## Side by side
+
+| | Read | Write | Bites you | Reach for it when |
+|---|---|---|---|---|
+| **Cache-aside** | app checks cache, then db | db, then delete key | stale value can be written back after the delete | the default — read-heavy, cache can die |
+| **Read-through** | cache loads on miss | — | cache down means reads fail | you have a cache that does this (CDN, DAX) |
+| **Write-through** | always fresh | cache **and** db, every time | pays both hops; caches things nobody reads | read-after-write must be correct |
+| **Write-behind** | always fresh | cache, ack, flush later | crash inside the window loses data | counters, analytics, cheap-to-lose writes |
+| **Refresh-ahead** | never expires | — | refreshes keys nobody wants any more | small predictable hot set, expensive recompute |
+
+## The two that catch people
+
+<Note kind="gotcha">
+**Cache-aside writes: delete, never set.** `cache.set` after a db write looks
+tidier and is a race. Two requests interleave, the older value lands last, and
+it sits there for a whole TTL. `cache.del` has no such window.
+</Note>
+
+<Note kind="prod">
+**Write-behind is a data-loss decision, not a performance one.** The user was
+told "saved" before anything durable happened. Fine for a view counter. Not
+fine for anything a human would have to type again.
+</Note>
+
+## Take away
+
+- Cache-aside unless you have a specific reason. It fails soft.
+- Read-through and write-through move work into the cache — and move your
+  failure modes there too.
+- Write-behind trades durability for latency. Name the window before you ship.
+- Refresh-ahead removes the wait, not the work.

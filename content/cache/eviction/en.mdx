@@ -1,159 +1,55 @@
-Your Redis instance hits its memory limit. A new key arrives. Something has to
-go.
-
-Which one?
-
-Put like that it sounds like housekeeping. It is not. Choosing what to throw out
-is choosing what you predict will be asked for again — and you have to predict it
-using nothing but what you have already seen. Every eviction policy is the same
-thing wearing different clothes: **a bet about the future, made from evidence
-about the past.**
-
-This is a real setting you will have to choose. Redis calls it
-`maxmemory-policy`. Your CDN has an equivalent. Most people pick the default and
-never think about it again, which is fine right up until the day it is not.
-
-## The policy nobody can have
-
-There is a perfect answer. It is called Bélády's algorithm, or just OPT: throw
-out whatever will be needed *furthest in the future*. It is provably optimal —
-no policy can beat it — and it is completely impossible to build, because it
-requires knowing the future.
-
-It is still the most useful policy there is, because it is the ruler everything
-else gets measured against. When someone says LRU got a 72% hit ratio, the
-question that matters is what OPT would have got on the same traffic. If OPT
-gets 75%, your policy is basically perfect and you should go optimise something
-else. If OPT gets 96%, you are leaving a quarter of your traffic on the floor.
-
-## The four bets
-
-Switch the policy knob and watch what changes inside the slots. The little badge
-under each key is the *evidence* that policy keeps — and that badge is the entire
-difference between these algorithms.
+Redis hits `maxmemory`. A new key arrives. Something has to go — and whatever
+you throw out is a prediction about what gets asked for next.
 
 <Viz id="cacheEviction" />
 
-**LRU — recency.** Bets that whatever was used most recently will be used again.
-The evidence is one timestamp per entry. This is the right bet astonishingly
-often, because real traffic clumps together in time: somebody who just loaded
-their dashboard is about to load it again.
+Switch the policy knob. The badge under each key is the *evidence* that policy
+keeps, and that badge is the entire difference between them.
 
-**LFU — frequency.** Bets that whatever has been popular will stay popular. The
-evidence is a counter. Better than LRU when popularity is steady, and worse in
-one specific, very common way: a key that got hammered once by an import script
-racks up a huge count and then sits there forever, immortal and useless. That is
-**cache pollution**, and any real LFU needs a way to let old counts fade.
-
-**FIFO — no evidence at all.** Throws things out in arrival order and never looks
-at who used what. Watch the captions under FIFO: a hit changes *nothing*. FIFO
-will happily evict the single hottest key in your cache, purely because it has
-been there the longest.
-
-**CLOCK — one bit of recency.** This one exists for a reason that has almost
-nothing to do with hit ratios. See below.
-
-**RANDOM — a coin flip.** No bookkeeping, no ordering, nothing to keep in sync.
-Worth remembering as a baseline: it is far harder to beat than it looks, and any
-policy that only just edges out random is not earning the complexity it costs.
-
-## Why CLOCK exists
-
-Look at what LRU has to do on a hit:
-
-```js
-const value = this.map.get(key)
-this.map.delete(key)
-this.map.set(key, value)   // move it to the newest end
-```
-
-A **read** just performed two **writes** to a shared structure. On one thread
-that is free. On sixty-four, it becomes a lock on the busiest path in your
-system, and the cache turns into the bottleneck it was installed to remove.
-
-CLOCK's answer is to approximate. Give each slot a single reference bit. A hit
-just sets that bit to 1 — one small write, no reordering, no lock. When it is
-time to evict, sweep a hand around the ring: if the bit is 1, clear it to 0 and
-keep going (that entry gets a second chance); if it is already 0, evict it.
-Nothing has touched it since the last sweep, so it is a decent stand-in for
-"least recently used".
-
-Pick CLOCK in the figure and watch the hand move. Those extra frames where it
-clears bits and walks on are the whole idea.
-
-<Note>
-CLOCK is worse than LRU per megabyte of memory and better than LRU per unit of
-*contention*. That trade — accept a slightly worse decision in exchange for not
-having to coordinate — shows up everywhere once systems get busy, and at scale
-it is almost always the right call.
-</Note>
+| Policy | Evidence it keeps | Bets that | Fails when |
+|---|---|---|---|
+| **LRU** | one timestamp | recently used → used again | traffic cycles through more keys than fit |
+| **LFU** | a counter | popular stays popular | an import job makes a key immortal |
+| **FIFO** | insertion order only | nothing — it never looks | your hottest key is also your oldest |
+| **CLOCK** | one reference bit | approximately LRU | you needed exact LRU |
+| **RANDOM** | nothing at all | nothing | rarely, which is the point |
 
 ## Two things worth breaking on purpose
 
-Both of these are quick to try in the figure above, and both are more convincing
-to watch than to read about.
+**The loop that drives LRU to zero.** Pick the cyclic-loop pattern with LRU. The
+cycle is one key longer than the cache, so every key is evicted immediately
+before it is needed again — **zero hits**, not a poor ratio. Switch to RANDOM and
+it gets hits. The dumb policy wins because LRU's prediction is exactly backwards
+here.
 
-### The loop that drives LRU to zero
-
-Choose the cyclic-loop pattern with LRU. The traffic repeats a cycle exactly one
-key longer than the cache can hold. Every key gets evicted immediately before it
-is needed again, so LRU scores **zero hits**. Not a poor ratio — zero.
-
-Now switch to RANDOM on the same pattern. It gets hits. The dumb policy beats
-the clever one, decisively, because LRU's confident prediction happens to be
-exactly backwards for this traffic. Any policy that always makes the same
-prediction can be made to fail every time.
-
-### More memory, fewer hits
-
-Choose FIFO and the loop pattern, note the hit ratio, then add one slot of
-capacity. Under the right traffic the ratio goes *down*.
-
-This is **Bélády's anomaly**, and it is not a bug in the simulation. Growing a
-FIFO cache can genuinely reorder its evictions for the worse. LRU cannot do this
-— with LRU, more memory never hurts.
+**More memory, fewer hits.** Pick FIFO and the loop, note the hit ratio, add one
+slot. It goes *down*. That is **Bélády's anomaly** — real, and only possible
+because FIFO can reorder its evictions for the worse. LRU never can.
 
 <Note kind="gotcha">
-This is why "we gave the cache more memory and the hit ratio dropped" is a real
-bug report rather than a mistake. If you ever hear it, ask which eviction policy
-is running before you doubt the person reporting it.
+So "we gave the cache more memory and the hit ratio dropped" is a real bug
+report. Ask which policy is running before you doubt the reporter.
 </Note>
 
-## What real systems actually run
+## Why CLOCK exists
 
-Nobody ships the textbook version, because exact LRU needs a lock and exact LFU
-needs a heap.
+LRU has to *write* on every read — move the entry to the newest end. On one
+thread that is free; on sixty-four it is a lock on your busiest path. CLOCK sets
+a single bit instead, and sweeps a hand around to find something that has not
+been touched since the last sweep. Worse per megabyte, better per unit of
+contention.
 
-- **Redis** does not implement true LRU. `allkeys-lru` samples a handful of keys
-  (`maxmemory-samples`, default 5) and evicts the worst one it looked at. With a
-  sample of five it is close enough to LRU that you cannot tell the difference,
-  at a fraction of the bookkeeping. Redis 4.0 added `allkeys-lfu`, using a small
-  counter that decays over time — that decay is exactly the anti-pollution
-  machinery LFU needs.
-- **CDNs** mostly run something LRU-shaped per edge server, with the wrinkle
-  that each edge has its own separate cache. A key that is hot in Singapore may
-  never be cached in Frankfurt at all.
-- **Memcached** runs a segmented LRU — HOT, WARM and COLD queues, with
-  background threads shuffling items between them, so a one-hit wonder never
-  gets to push out something genuinely popular.
-- **PostgreSQL** uses a clock sweep over its shared buffers, and **Linux** keeps
-  active and inactive page lists with reference bits. Both are CLOCK, for the
-  contention reason above.
-- **S3-FIFO** (2023) went the other way and showed that a carefully staged
-  arrangement of plain FIFO queues beats LRU across a large body of production
-  traces, while keeping FIFO's freedom from locks. The oldest idea on the list,
-  done properly.
+## What actually ships
 
-Notice the pattern. Every production system either **approximates** its policy
-to avoid coordinating, or **stages** it to resist pollution. Nobody implements
-the pure algorithm, and it is always for one of those two reasons.
+Nobody runs the textbook version. **Redis** samples 5 keys and evicts the worst
+one it saw (`maxmemory-samples`); its LFU counter decays, which is the
+anti-pollution machinery LFU needs. **CDNs** run LRU-ish per edge — a key hot in
+Singapore may never be cached in Frankfurt. **Memcached** segments its LRU so a
+one-hit wonder cannot displace something popular.
 
-## What to take away
+## Take away
 
-- Every policy is a prediction. Name the prediction and you know when it breaks.
-- OPT cannot be built and is still the number worth comparing against.
-- The traffic decides the winner. There is no best policy, only a best policy
-  *for a particular pattern*.
-- LRU costs you a write on every read. Once you are busy, that — not the hit
-  ratio — is what picks your policy.
-- Beat RANDOM by a wide margin, or stop paying for the bookkeeping.
+- Every policy is a prediction. Name it and you know when it breaks.
+- The traffic picks the winner, not the algorithm.
+- LRU costs a write per read. At scale that, not hit ratio, decides.
+- Beat RANDOM by a wide margin or stop paying for the bookkeeping.

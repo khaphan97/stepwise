@@ -101,11 +101,19 @@ canonical URLs follow the site to a custom domain with no code change. Set
 
 ## Status
 
-Caching: 4 of 9 concepts published — `why-cache`, `anatomy`, `eviction`,
-`thundering-herd`. The remaining five (`http-caching`, `locality`, `cdn-edge`,
-`write-policies`, `invalidation`) are listed on the topic page as in progress
-and deliberately not linked. Database, DSA and security are outlined in
+Caching: 5 of 10 concepts published — `why-cache`, `anatomy`, `strategies`,
+`eviction`, `thundering-herd`. The remaining five (`http-caching`, `locality`,
+`cdn-edge`, `write-policies`, `invalidation`) are listed on the topic page as in
+progress and deliberately not linked. Database, DSA and security are outlined in
 `DESIGN.md`.
+
+Pages are diagram-led: the figure carries the argument and the prose around it
+is a lead-in, a comparison table and a short takeaway list. Two figure kinds do
+most of that work — a **journey** (`cacheJourney`: a request moving between
+boxes, with everything it never touched left visibly dark) and a **flow**
+(`cacheStrategies`: which arrow fires, in what order, and what the cache is
+holding while it happens). Both carry a standing one-line verdict inside the
+SVG, so the point survives without reading the caption.
 
 The cache topic is written for web developers with no systems background: the
 latency ladder runs browser → Redis → database → CDN edge → origin → third-party

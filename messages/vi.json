@@ -76,6 +76,10 @@
         "title": "Cache hoạt động thế nào",
         "summary": "Tất cả chỉ có bốn bước: tra, trúng, trượt, lưu lại. Bước qua một lượt là mấy từ chuyên môn hết còn đáng sợ."
       },
+      "strategies": {
+        "title": "Năm cách mắc một cái cache",
+        "summary": "Cache-aside, read-through, write-through, write-behind, refresh-ahead — luồng chạy của từng cái, kiểu cắn đặc trưng của từng cái, và khi nào nó vẫn là lựa chọn đúng."
+      },
       "http-caching": {
         "title": "Cái cache bạn đã có sẵn",
         "summary": "Trình duyệt nào cũng có một cái, và Cache-Control với ETag là cách bạn nói chuyện với nó. Phần lớn website vô tình để nó tắt hẳn."
@@ -146,7 +150,10 @@
       "scale": "Thang đo",
       "humanScale": "Thang người (1ms = 1s)",
       "cacheTier": "Cache của bạn ở",
-      "originTier": "Thứ chậm nằm ở"
+      "originTier": "Thứ chậm nằm ở",
+      "cacheAt": "Đặt cache ở",
+      "warm": "Cache đã ấm",
+      "strategy": "Chiến lược"
     },
     "options": {
       "policy": {
@@ -182,6 +189,31 @@
         "origin": "Origin, cùng châu lục",
         "overseas": "Origin, khác châu lục",
         "thirdparty": "API của bên thứ ba"
+      },
+      "hop": {
+        "browser": "Trình duyệt",
+        "cdn": "CDN edge",
+        "app": "Server của bạn",
+        "redis": "Redis",
+        "db": "Database"
+      },
+      "cacheAt": {
+        "none": "Không cache ở đâu cả",
+        "browser": "Trong trình duyệt",
+        "cdn": "Ở CDN edge",
+        "redis": "Trong Redis"
+      },
+      "strategy": {
+        "aside": "Cache-aside · nạp lười",
+        "readThrough": "Read-through",
+        "writeThrough": "Write-through",
+        "writeBehind": "Write-behind · write-back",
+        "refreshAhead": "Refresh-ahead"
+      },
+      "node": {
+        "app": "APP",
+        "cache": "CACHE",
+        "db": "DATABASE"
       }
     },
     "metrics": {
@@ -201,7 +233,13 @@
       "originPeak": "đỉnh đồng thời",
       "speedup": "hit so với miss",
       "cacheHit": "khi hit",
-      "cacheMiss": "khi miss"
+      "cacheMiss": "khi miss",
+      "roundTrip": "vòng đi về",
+      "saved": "đường bỏ qua",
+      "hops": "số chặng",
+      "readCost": "một lần đọc",
+      "writeCost": "một lần ghi",
+      "lossWindow": "cửa sổ rủi ro"
     },
     "labels": {
       "cache": "CACHE",
@@ -217,7 +255,11 @@
       "miss": "MISS",
       "freq": "tần suất",
       "refBit": "ref",
-      "waiting": "đang chờ"
+      "waiting": "đang chờ",
+      "lost": "MẤT",
+      "unsaved": "CHƯA LƯU",
+      "stale": "CŨ",
+      "cached": "ĐÃ CACHE"
     },
     "cacheEviction": {
       "title": "Chính sách eviction trên một trace thật",
@@ -283,6 +325,105 @@
         "human": "NẾU 1 MILI-GIÂY LÀ 1 GIÂY",
         "real": "THỜI GIAN THẬT, THANG LOG",
         "effective": "REQUEST TRUNG BÌNH · HIT RATIO {percent}%"
+      }
+    },
+    "cacheJourney": {
+      "title": "Đường đi của một request",
+      "note": {
+        "reach": "mọi thứ sau điểm này không hề chạy",
+        "cold": "request đầu tiên luôn trả giá đầy đủ",
+        "tradeoff": {
+          "none": "mỗi request đều trả tiền cho mọi chặng",
+          "browser": "nhanh nhất, và cũng khó lấy lại nhất",
+          "cdn": "nhanh và purge được — nhưng dùng chung cho tất cả",
+          "redis": "gần như không giúp trang; nhưng cứu database",
+          "cold": "cache còn lạnh thì chưa phải là cache"
+        }
+      },
+      "caption": {
+        "intro": "Năm chặng giữa người dùng và dữ liệu của bạn. Chặng nào cũng tốn thời gian, và mỗi cache bạn thêm vào là một vụ cược rằng bạn dừng được sớm.",
+        "start": "Request bắt đầu ở trình duyệt. Chưa có gì rời khỏi máy cả.",
+        "hopTo": "Đang đi tới {hop}. Riêng chặng này tốn {ms}ms.",
+        "miss": "{hop} không có. Đi tiếp.",
+        "hit": "{hop} có rồi. Request dừng ở đây, sau {ms}ms.",
+        "reachedOrigin": "Đi thẳng tới database — {ms}ms, và mọi chặng dọc đường đều làm việc mà chẳng mua được gì.",
+        "neverTouched": "{count} chặng hoàn toàn không bị đụng tới. Chính sự vắng mặt đó, chứ không phải tốc độ của bất kỳ cái hộp nào, mới là thứ cache thật sự mang lại cho bạn.",
+        "fill": "Trên đường về, {where} giữ lại một bản. Người đọc tiếp theo sẽ được dừng ở đó.",
+        "back": "Câu trả lời đi bộ về nhà. Người dùng cũng đang chờ cả đoạn này.",
+        "closeCold": "Cache lạnh: {ms}ms, trọn cả chuyến đi, cộng thêm công nạp cache trên đường về. Request đầu tiên sau mỗi lần deploy đều trả khoản này.",
+        "close": {
+          "none": "Không cache: {ms}ms mỗi request, mãi mãi. Mọi chặng lặp lại đúng phần việc cũ cho đúng câu trả lời cũ.",
+          "browser": "{ms}ms — biến mất {saved}% quãng đường. Không gì nhanh hơn, và cũng không gì khó lấy lại hơn: bản sao đó nằm trên một cái máy bạn không kiểm soát, cho tới khi TTL của nó hết.",
+          "cdn": "{ms}ms — mất {saved}%, và bạn vẫn purge được khi nó sai. Điểm éo le: edge dùng chung, nên không thứ gì riêng của từng người dùng được nằm ở đây.",
+          "redis": "{ms}ms — chỉ bớt {saved}% cho trang, vì riêng chặng vượt sang origin đã tốn 120ms. Redis không có mặt để làm trang nhanh. Nó có mặt để database khỏi sập."
+        }
+      }
+    },
+    "cacheStrategies": {
+      "title": "Năm cách mắc một cái cache",
+      "line": {
+        "aside": "code của bạn sở hữu cache — kể cả bug của nó",
+        "readThrough": "cache sở hữu việc nạp — và thành một phụ thuộc cứng",
+        "writeThrough": "đọc luôn đúng, ghi luôn chậm hơn",
+        "writeBehind": "ghi nhanh, đổi bằng một cửa sổ dữ liệu có thể bốc hơi",
+        "refreshAhead": "không ai phải chờ — chỉ là bạn làm mới thứ chẳng ai cần"
+      },
+      "caption": {
+        "aside": {
+          "read": "Một lượt đọc tới. Ở đây app là người cầm trịch — chính nó sẽ đi hỏi cache.",
+          "look": "App hỏi cache trước.",
+          "miss": "Trượt. Cache này không tự nạp được gì cả; đó là việc của app.",
+          "load": "Nên app query thẳng vào database.",
+          "back": "Dòng dữ liệu quay về app.",
+          "fill": "App ghi nó vào cache kèm TTL. Tới lúc này cache mới có giá trị.",
+          "hit": "Lượt đọc tiếp theo được phục vụ từ cache. Một câu query vừa trả tiền cho rất nhiều lượt đọc.",
+          "write": "Giờ tới một lượt ghi. Nó vào database trước.",
+          "stale": "Và trong một khoảnh khắc, cache vẫn đang giữ giá trị cũ. Mọi app dùng cache-aside đều có cửa sổ này.",
+          "evict": "Nên hãy xoá key thay vì ghi đè lên nó. Xoá thì an toàn khi có tranh chấp; ghi đè thì không.",
+          "risk": "Vấn đề: hai request có thể xen kẽ sao cho một giá trị cũ bị ghi lại *sau* lệnh xoá, rồi nằm đó trọn một TTL. Nhìn vào code thì chẳng thấy chỗ nào sai.",
+          "fit": "Dùng khi: đọc là chủ yếu, một cửa sổ dữ liệu cũ ngắn thì sống được, và bạn muốn app vẫn phục vụ được khi cache chết. Đây là lựa chọn mặc định hợp lý."
+        },
+        "readThrough": {
+          "ask": "App hỏi cache, và chỉ hỏi cache. Nó không biết là có database tồn tại.",
+          "miss": "Trượt — nhưng cache này biết tự nạp lấy.",
+          "load": "Cache thay mặt app đi query database.",
+          "fill": "Nó lưu kết quả lại trước khi trả lời ai đó.",
+          "serve": "Rồi mới trả lời. App chưa hề thấy có một lần trượt nào xảy ra.",
+          "again": "Lượt đọc tiếp theo hỏi đúng một câu y hệt.",
+          "hit": "Trúng. Cùng một đường code cho cả hai trường hợp — trong app không có nhánh rẽ nào cả.",
+          "risk": "Vấn đề: giờ cache nằm trên đường đi của tính đúng đắn, không chỉ của tốc độ. Nếu nó chết, lượt đọc hỏng hẳn — app không có phương án dự phòng, vì nó chưa bao giờ có client tới database.",
+          "fit": "Dùng khi: bạn muốn một đường code duy nhất cho việc đọc và bạn đang dùng một cache thật sự hỗ trợ nó — CDN, một thư viện cache, DAX đứng trước DynamoDB. Không phải thứ nên tự chế."
+        },
+        "writeThrough": {
+          "write": "Một lượt ghi tới app.",
+          "toCache": "Nó vào cache trước.",
+          "toDb": "Rồi đi thẳng xuống database, trước khi có ai được báo là đã xong.",
+          "ack": "Tới lúc này người gọi mới nhận được xác nhận.",
+          "read": "Một lượt đọc ngay sau đó…",
+          "fresh": "…chắc chắn đúng. Không có cửa sổ dữ liệu cũ nào hết, không bao giờ.",
+          "risk": "Vấn đề: mọi lượt ghi đều trả tiền cho cả hai chặng, và bạn nhồi vào cache những thứ có thể chẳng ai đọc. Với workload nặng ghi, đó là trả chi phí cache để nhận về số không lợi ích.",
+          "fit": "Dùng khi: đọc-ngay-sau-khi-ghi buộc phải đúng — ai đó đang sửa hồ sơ của chính mình, một trang cài đặt, bất cứ thứ gì người dùng sẽ nhìn ngay sau khi đổi."
+        },
+        "writeBehind": {
+          "write": "Một lượt ghi tới.",
+          "toCache": "Nó rơi vào cache và được đẩy vào một hàng đợi.",
+          "ack": "Người gọi được báo 'ok' ngay lập tức. Một mili-giây, không phải chín.",
+          "window": "Nhưng database vẫn chưa có nó. Khoảng hở này chính là toàn bộ chiến lược, và cũng là toàn bộ rủi ro.",
+          "flush": "Lát sau hàng đợi được đẩy xuống — thường theo lô, và đó cũng là lý do nó nhanh.",
+          "safe": "Giờ mới thật sự bền vững. Mọi thứ giữa lúc báo 'ok' và khoảnh khắc này thì không.",
+          "risk": "Vấn đề: nếu cache chết trong cửa sổ đó, dữ liệu mất luôn mà người dùng thì đã được báo là đã lưu. Gộp lô còn có nghĩa là một lần đẩy hỏng sẽ mất nhiều lượt ghi cùng lúc chứ không phải một.",
+          "fit": "Dùng khi: lượng ghi lớn và mất một lượt ghi thì rẻ — bộ đếm lượt xem, sự kiện analytics, mốc thời gian nhìn thấy lần cuối, bộ đếm rate limit. Đừng bao giờ dùng cho tiền, và đừng dùng cho thứ mà một con người sẽ phải gõ lại."
+        },
+        "refreshAhead": {
+          "hit": "Một lượt đọc tới và cache đang có.",
+          "near": "Nhưng TTL sắp hết. Bình thường thì người đọc kế tiếp sẽ lãnh trọn cú trượt.",
+          "serve": "Trả về giá trị hiện tại ngay. Không ai phải chờ gì cả.",
+          "bg": "Và làm mới ở nền, không await nó.",
+          "filled": "Giá trị được thay thế trước khi kịp có cơ hội hết hạn.",
+          "never": "Nên thời điểm hết hạn không bao giờ tới, và không người đọc nào phải trả giá cho một lượt tính lại.",
+          "risk": "Vấn đề: bạn đang làm mới dựa trên phỏng đoán. Những key từng hot mà giờ đã nguội vẫn được làm mới mãi mãi, đốt công của database cho dữ liệu chẳng ai hỏi lại nữa.",
+          "fit": "Dùng khi: bạn có một nhóm hot nhỏ và đoán được, còn việc tính lại thì đắt — trang chủ, bảng xếp hạng, bảng giá. Hãy ghép nó với một TTL ngắn bình thường cho mọi thứ còn lại."
+        }
       }
     }
   },

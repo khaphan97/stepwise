@@ -1,143 +1,53 @@
-Cache là một vụ cá cược.
-
-Vụ cược là: thứ vừa có người hỏi bạn, sắp có người hỏi lại — và giữ một bản sao
-ở đâu đó gần thì rẻ hơn là đi lấy bản gốc hai lần. Mọi thứ còn lại của caching
-chỉ là sổ sách xoay quanh đúng một canh bạc đó.
-
-Điều đó khiến cache thành một thành phần hơi kỳ trong hệ thống của bạn. Nó là
-phần duy nhất *cố tình* không cập nhật, cố tình thiếu sót, và cố tình được phép
-nói dối về lượng dữ liệu nó đang giữ. Đó chính là lý do nên hiểu nó cho đúng
-thay vì hiểu đại khái.
-
-## Toàn bộ vòng lặp, một lượt
-
-Mọi cache bạn từng dùng đều chạy đúng bốn bước. CDN của bạn làm vậy. Redis làm
-vậy. Một cái `Map` bạn khai báo ở đầu file cũng làm vậy. Hãy bước qua từng bước ở
-dưới — đoạn code bên phải là một cache chạy được thật, và dòng đang sáng chính là
-dòng tạo ra khung hình bạn đang nhìn.
+Cache là một vụ cược: thứ vừa có người hỏi bạn, sắp có người hỏi lại.
 
 <Viz id="cacheEviction" lock={{ policy: "lru" }} hide={["policy"]} />
 
-Chỉ có bốn chuyện xảy ra, không hơn:
+Bốn bước, và chỉ bốn — **tra cứu** → **trúng**, trả về luôn, hoặc **trượt**, đi
+hỏi origin rồi **lưu lại** thứ lấy được.
 
-1. **Tra cứu.** Rẻ. Một cú kiểm tra nhanh xem đã có sẵn chưa.
-2. **Trúng (hit)** — có rồi. Trả về luôn. Xong, và không ai phải chờ.
-3. **Trượt (miss)** — chưa có. Giờ phải có người đi hỏi **origin**: database,
-   API, cái hàm mà bạn đang cố không gọi tới. Đây là bước đắt đỏ, và né được nó
-   chính là toàn bộ lý do cache tồn tại.
-4. **Lưu lại** thứ vừa lấy về, và vứt bớt một thứ đi nếu không còn chỗ.
-
-<Q>Vì sao mấy request đầu tiên đều trượt?</Q>
-
-Vì cache khởi đầu rỗng. Hãy nhìn đoạn đầu của animation — gần như mọi thứ đều
-trượt cho tới khi cache thấy đủ traffic để trở nên hữu ích.
-
-Giai đoạn đó có tên: **cold start**, và nó không phải chuyện lạ cho vui. Nó là lý
-do một service đang hoàn toàn khoẻ mạnh có thể sập mười giây sau khi bạn deploy.
-Deploy thay tiến trình, tiến trình đang giữ cache, và thứ giữ cho bạn sống là
-cache đã *ấm* — thứ bạn vừa vứt đi. Cùng code, cùng traffic, cache rỗng, sự cố.
-
-<Note>
-Đây cũng là lý do "cứ restart đi" đôi khi làm sự cố tệ hơn chứ không đỡ hơn. Bạn
-không đang xoá một trạng thái hỏng; bạn đang xoá thứ duy nhất đứng giữa database
-và toàn bộ traffic của bạn.
-</Note>
+Hãy nhìn đoạn đầu. Mọi thứ đều trượt, vì cache đang rỗng. Đó là **cold start**,
+và đó là lý do một service đang khoẻ có thể sập mười giây sau khi deploy: bạn
+thay tiến trình, và cache đã ấm đi theo nó.
 
 ## Ba con số mô tả mọi cache
 
-**Capacity** là sức chứa. Hình vẽ đếm theo ô vì ô thì dễ vẽ, nhưng gần như không
-có cache thật nào hoạt động kiểu đó. Redis giới hạn theo *byte* (`maxmemory`).
-CDN cũng giới hạn theo byte, và tự dọn theo lịch riêng của nó. Một cái `Map`
-trong tiến trình Node của bạn thì chẳng giới hạn gì cả — và đó là cách một cái
-cache lặng lẽ biến thành memory leak với một cái tên nghe tử tế.
+- **Capacity** — hãy giới hạn theo *byte* (`maxmemory`), đừng theo số phần tử.
+  Một cái `Map` chẳng giới hạn gì, và đó là memory leak với một cái tên tử tế.
+- **Hit ratio** — bò lên khỏi cold start rồi phẳng ra. Mức trần đó do traffic
+  của bạn quyết định, không phải do cache.
+- **Miss cost** — không ai đưa nó lên dashboard, mà nó mới là con số quyết định
+  cache có đáng thêm vào hay không.
 
-**Hit ratio** là tỉ lệ lần tra cứu trúng. Nó bò lên khỏi cold start rồi phẳng ra
-ở một mức trần. Đây là chỗ nhiều người bỏ sót: mức trần đó do *traffic của bạn*
-quyết định, không phải do cache. Vặn núm capacity lên thì trần nhích lên một
-chút, rồi thôi.
-
-**Miss cost** là cái giá thật của một lần trượt — chuyến đi tới origin, cộng với
-rủi ro nhiều lần trượt cùng ập tới một lúc. Không ai đưa con số này lên
-dashboard, mà nó lại là con số quyết định cache có đáng thêm vào hay không.
-
-<Note>
-Cache không làm cái gì nhanh lên cả. Nó làm cho *sự lặp lại* rẻ đi. Nếu mỗi
-request trong app của bạn hỏi một thứ khác nhau, cache sẽ làm mọi thứ chậm hơn
-hẳn: bạn vừa thêm một lần tra cứu, một bản sao và một hoá đơn bộ nhớ vào từng
-request, mà không mua được gì.
-</Note>
-
-## Một lần trượt còn đắt hơn là không có cache
-
-Đây là phần hay bị bỏ qua, và nó quyết định mọi câu hỏi về kích thước mà bạn sẽ
-gặp. Ta đi chậm thôi.
-
-Gọi hit ratio là `h`, thời gian tra cache là `Tc`, thời gian của origin là `To`.
-Một request trung bình tốn:
+## Mọi request đều trả tiền cho lần tra cứu
 
 ```
-T = h·Tc  +  (1 − h)·(Tc + To)
-  = Tc + (1 − h)·To
+T = Tc + (1 − h)·To
 ```
 
-Hãy đọc kỹ dòng thứ hai, vì nó nói một điều bất ngờ:
+Một lần trượt không bỏ qua cache. Nó trả tiền cho cache **rồi mới** trả tiếp cho
+origin.
 
-> **Bạn trả `Tc` cho mọi request, kể cả những request bị trượt.**
-
-Một lần trượt không bỏ qua cache. Nó trả tiền cho cache *rồi mới* trả tiếp cho
-origin. Nên cache chỉ có lời khi phần `(1 − h)·To` giảm nhiều hơn phần `Tc` tăng.
-
-Phần lớn trường hợp thì chuyện đó dễ. Một cái `Map` trong tiến trình tốn một phần
-nhỏ của mili-giây, so với một lời gọi API tốn 900 — hit ratio cao hơn gần như số
-không là đã có lời.
-
-Nhưng giờ hãy đặt cache ra ngoài mạng. Redis tốn của bạn ~1ms, và giả sử origin
-là một câu query có index tốn ~8ms. Hit ratio 20% nghĩa là bạn trả 1ms mỗi lần để
-né 8ms trong một lần trên năm. Tức là 1 + 0,8×8 = 7,4ms, so với 8ms trước đó. Bạn
-vừa thêm một database, một chặng mạng và cả một họ bug dữ liệu cũ để tiết kiệm
-0,6ms.
+Redis 1ms đứng trước một câu query 8ms, với hit ratio 20%: `1 + 0,8×8 = 7,4ms`,
+so với 8ms khi không có cache. Bạn vừa thêm một database, một chặng mạng và cả
+một lớp bug dữ liệu cũ để tiết kiệm 0,6ms.
 
 <Note kind="gotcha">
-Đây là một kiểu hỏng có thật, và nó trông y hệt câu "bọn tôi thêm Redis xong web
-chậm đi". Công thức ở trên dự đoán chính xác chuyện đó. Nếu origin của bạn vốn đã
-nhanh, đặt một cache qua mạng ở trước nó hoàn toàn có thể làm mọi thứ tệ hơn.
+Đây đúng là cái mà câu "bọn tôi thêm Redis xong web chậm đi" muốn nói. Nếu origin
+của bạn vốn đã nhanh, một cache qua mạng đặt trước nó hoàn toàn có thể làm mọi
+thứ tệ hơn.
 </Note>
-
-## Hit ratio không phải là mục tiêu
-
-Hai cache cùng có hit ratio 90% không hề tốt ngang nhau. Nếu một cái trượt đúng
-mười request tốn 900ms mỗi cái, còn cái kia trượt vào những thứ vốn đã rẻ, thì
-chúng không phải cùng một loại cache chút nào.
-
-Hãy tính trọng số cho các lần trượt theo cái giá của chúng. Một cache trúng 70%
-nhưng hứng trọn mọi lời gọi đắt đỏ thì hơn hẳn một cache trúng 95% vào những thứ
-chẳng ai chờ. Hãy tối ưu *cái giá* của những lần trượt, đừng tối ưu *số lượng*
-những lần trúng.
 
 ## Capacity là một quyết định về cái đuôi
 
-<Q>Cache thật ra cần bao nhiêu bộ nhớ?</Q>
+Kéo capacity xuống nhỏ nhất rồi bước qua từng khung — cache giằng co, lưu vào
+rồi vứt đi đúng cái key đó. Tăng lên thì các key hot sống sót. Nhưng 2→4 giúp
+rất nhiều còn 6→8 gần như không thấy gì: khi đã phủ hết nhóm hot, thêm bộ nhớ
+chỉ mua được cái đuôi dài.
 
-Vặn núm capacity xuống mức nhỏ nhất rồi bước qua từng khung. Cache sống cả đời
-trong cảnh giằng co — lưu một key, vứt nó đi, năm request sau lại lưu đúng key
-đó. Tăng capacity lên thì những key phổ biến sống sót giữa các lần dùng, và hit
-ratio bò lên.
+## Rút ra
 
-Nhưng hãy để ý hình dạng của đường đi lên đó. Từ 2 ô lên 4 ô giúp ích rất nhiều.
-Từ 6 lên 8 gần như không thấy gì. Traffic thật thì lệch — một nhúm nhỏ trang, sản
-phẩm hay người dùng hút phần lớn request — nên một khi capacity đã phủ hết nhóm
-hot đó, thêm bộ nhớ chỉ mua được cái đuôi dài, mỗi lần một key ngày càng ít người
-cần.
-
-Hình dạng đó là lý do "cứ cho nó thêm RAM" ngừng hiệu quả, và đó là nội dung
-trang locality. Câu hỏi còn lại — vứt *cái nào* đi khi cache đầy — hoá ra là một
-bài toán thật sự khó, và nó nằm ngay sau đây.
-
-## Rút ra được gì
-
-- Cache là một vụ cược vào sự lặp lại. Không lặp lại thì không cache.
-- Mọi request đều trả tiền cho lần tra cứu. Chỉ những lần trúng mới hoàn vốn.
+- Không lặp lại thì không cache.
+- Hit ratio không phải mục tiêu. Hãy tối ưu **cái giá** của những lần trượt,
+  đừng tối ưu số lần trúng.
 - Cold start là sự cố thật, không phải chuyện khởi động cho vui.
-- Giới hạn cache theo byte, đừng theo số phần tử, nếu không bạn đã làm ra một
-  chỗ rò rỉ.
-- Tối ưu cái giá của những lần trượt, đừng tối ưu số lần trúng.
+- Giới hạn theo byte, không thì bạn đã làm ra một chỗ rò rỉ.

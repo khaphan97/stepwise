@@ -1,158 +1,55 @@
-Redis của bạn chạm giới hạn bộ nhớ. Một key mới tới. Phải có thứ bị loại đi.
-
-Loại cái nào?
-
-Nói vậy nghe như chuyện dọn dẹp lặt vặt. Không phải. Chọn thứ để vứt đi chính là
-chọn thứ bạn dự đoán sẽ được hỏi lại — và bạn phải dự đoán chỉ bằng những gì đã
-nhìn thấy. Mọi chính sách eviction đều là cùng một thứ khoác áo khác nhau: **một
-vụ cược về tương lai, dựa trên bằng chứng của quá khứ.**
-
-Đây là một tuỳ chọn có thật mà bạn sẽ phải chọn. Redis gọi nó là
-`maxmemory-policy`. CDN của bạn cũng có thứ tương đương. Phần lớn mọi người chọn
-mặc định rồi không nghĩ tới nữa, và điều đó ổn — cho tới đúng cái ngày nó không
-ổn.
-
-## Chính sách không ai có được
-
-Có một câu trả lời hoàn hảo. Nó tên là thuật toán Bélády, hay gọn hơn là OPT:
-vứt đi thứ sẽ được cần *muộn nhất trong tương lai*. Nó tối ưu có chứng minh —
-không chính sách nào thắng được — và cũng hoàn toàn không thể xây được, vì nó đòi
-biết trước tương lai.
-
-Nhưng nó vẫn là chính sách hữu ích nhất, bởi nó là cây thước để đo mọi thứ khác.
-Khi ai đó nói LRU đạt hit ratio 72%, câu hỏi đáng quan tâm là OPT sẽ đạt bao
-nhiêu trên cùng luồng traffic đó. Nếu OPT được 75%, chính sách của bạn coi như đã
-hoàn hảo và nên đi tối ưu chỗ khác. Nếu OPT được 96%, bạn đang bỏ phí một phần tư
-traffic.
-
-## Bốn vụ cược
-
-Đổi núm policy và xem cái gì thay đổi bên trong các ô. Cái nhãn nhỏ dưới mỗi key
-chính là *bằng chứng* mà chính sách đó lưu giữ — và cái nhãn ấy là toàn bộ khác
-biệt giữa các thuật toán này.
+Redis chạm `maxmemory`. Một key mới tới. Phải có thứ bị loại — và thứ bạn vứt đi
+chính là một dự đoán về cái sắp được hỏi tới.
 
 <Viz id="cacheEviction" />
 
-**LRU — mới dùng gần đây.** Cược rằng thứ vừa được dùng gần nhất sẽ được dùng
-tiếp. Bằng chứng là một dấu thời gian cho mỗi mục. Vụ cược này đúng nhiều đến
-đáng ngạc nhiên, vì traffic thật hay dồn cục theo thời gian: người vừa mở
-dashboard thì sắp mở lại nó.
+Đổi núm policy. Cái nhãn dưới mỗi key là *bằng chứng* mà chính sách đó giữ, và
+cái nhãn ấy là toàn bộ khác biệt giữa chúng.
 
-**LFU — dùng nhiều lần.** Cược rằng thứ đã phổ biến sẽ còn phổ biến. Bằng chứng
-là một bộ đếm. Tốt hơn LRU khi độ phổ biến ổn định, và tệ hơn theo đúng một kiểu
-rất phổ biến: một key bị một script import nện tơi bời một lần sẽ tích được cái
-đếm khổng lồ rồi nằm đó mãi mãi, bất tử và vô dụng. Đó là **cache pollution**, và
-mọi LFU thật đều cần một cách để các con đếm cũ phai dần đi.
-
-**FIFO — không có bằng chứng gì cả.** Vứt theo thứ tự tới trước và không bao giờ
-nhìn xem ai dùng cái gì. Hãy để ý chú thích dưới FIFO: một lần trúng *không thay
-đổi gì hết*. FIFO sẵn sàng loại đúng cái key hot nhất trong cache của bạn, chỉ vì
-nó ở đó lâu nhất.
-
-**CLOCK — một bit của "gần đây".** Cái này tồn tại vì một lý do gần như chẳng
-liên quan gì tới hit ratio. Xem phần dưới.
-
-**RANDOM — tung xu.** Không sổ sách, không thứ tự, không có gì phải đồng bộ. Đáng
-nhớ như một mốc so sánh: nó khó thắng hơn vẻ ngoài nhiều, và bất kỳ chính sách
-nào chỉ nhỉnh hơn tung xu một chút thì không xứng với độ phức tạp nó đòi.
-
-## Vì sao có CLOCK
-
-Hãy nhìn thứ LRU phải làm mỗi khi trúng:
-
-```js
-const value = this.map.get(key)
-this.map.delete(key)
-this.map.set(key, value)   // đẩy nó về phía mới nhất
-```
-
-Một lần **đọc** vừa thực hiện hai lần **ghi** vào một cấu trúc dùng chung. Trên
-một luồng thì miễn phí. Trên sáu mươi tư luồng, nó thành một cái khoá nằm ngay
-trên đường đi bận rộn nhất của hệ thống, và cache biến thành đúng cái nút thắt mà
-nó được lắp vào để gỡ.
-
-Câu trả lời của CLOCK là: xấp xỉ thôi. Cho mỗi ô một bit tham chiếu. Một lần
-trúng chỉ đặt bit đó lên 1 — một lần ghi nhỏ, không sắp xếp lại, không khoá. Khi
-cần loại bớt, quét một cây kim quanh vòng: nếu bit là 1 thì xoá về 0 rồi đi tiếp
-(mục đó được cho một cơ hội thứ hai); nếu bit đã là 0 thì loại nó. Từ lần quét
-trước tới giờ chẳng ai đụng vào nó, nên đây là một cách thay thế hợp lý cho "ít
-được dùng gần đây nhất".
-
-Chọn CLOCK trong hình và nhìn cây kim chạy. Mấy khung hình phụ, nơi nó xoá bit
-rồi đi tiếp, chính là toàn bộ ý tưởng.
-
-<Note>
-CLOCK tệ hơn LRU nếu tính trên mỗi megabyte bộ nhớ, và tốt hơn LRU nếu tính trên
-mức *tranh chấp*. Sự đánh đổi đó — chấp nhận một quyết định hơi tệ hơn để khỏi
-phải phối hợp với nhau — xuất hiện ở khắp nơi khi hệ thống bận rộn, và ở quy mô
-lớn nó gần như luôn là lựa chọn đúng.
-</Note>
+| Chính sách | Bằng chứng nó giữ | Cược rằng | Hỏng khi |
+|---|---|---|---|
+| **LRU** | một dấu thời gian | vừa dùng → sẽ dùng lại | traffic xoay vòng qua nhiều key hơn sức chứa |
+| **LFU** | một bộ đếm | đã hot thì còn hot | một job import làm một key thành bất tử |
+| **FIFO** | chỉ thứ tự vào | không gì cả — nó không nhìn | key hot nhất cũng là key cũ nhất |
+| **CLOCK** | một bit tham chiếu | xấp xỉ LRU | bạn cần LRU chính xác |
+| **RANDOM** | không gì hết | không gì cả | hiếm khi, và đó mới là điều đáng nói |
 
 ## Hai thứ đáng cố tình phá
 
-Cả hai đều thử nhanh được trong hình ở trên, và cả hai xem thì thuyết phục hơn
-đọc nhiều.
+**Vòng lặp kéo LRU về không.** Chọn pattern vòng lặp cùng LRU. Chu kỳ dài hơn
+cache đúng một key, nên key nào cũng bị loại ngay trước khi được cần lại —
+**không trúng lần nào**, chứ không phải tỉ lệ thấp. Đổi sang RANDOM thì lại có
+trúng. Chính sách ngu ngơ thắng vì dự đoán của LRU ở đây ngược hoàn toàn.
 
-### Vòng lặp kéo LRU về không
-
-Chọn pattern vòng lặp cùng với LRU. Traffic lặp lại một chu kỳ dài hơn sức chứa
-của cache đúng một key. Key nào cũng bị loại ngay trước khi được cần lại, nên LRU
-đạt **không lần trúng nào**. Không phải tỉ lệ thấp — là số không.
-
-Giờ đổi sang RANDOM trên đúng pattern đó. Nó có trúng. Chính sách ngu ngơ thắng
-chính sách thông minh, thắng dứt khoát, vì dự đoán đầy tự tin của LRU tình cờ
-ngược hoàn toàn với luồng traffic này. Bất kỳ chính sách nào luôn dự đoán y hệt
-nhau đều có thể bị làm cho sai mọi lần.
-
-### Thêm bộ nhớ, ít trúng hơn
-
-Chọn FIFO cùng pattern vòng lặp, ghi lại hit ratio, rồi thêm đúng một ô capacity.
-Với đúng luồng traffic, tỉ lệ đó đi *xuống*.
-
-Đây là **nghịch lý Bélády**, và nó không phải lỗi của mô phỏng. Làm một cache
-FIFO lớn hơn hoàn toàn có thể sắp xếp lại thứ tự loại bỏ theo hướng tệ hơn. LRU
-thì không thể — với LRU, thêm bộ nhớ không bao giờ có hại.
+**Thêm bộ nhớ, ít trúng hơn.** Chọn FIFO cùng vòng lặp, ghi lại hit ratio, thêm
+một ô. Nó đi *xuống*. Đó là **nghịch lý Bélády** — có thật, và chỉ xảy ra được
+vì FIFO có thể sắp lại thứ tự loại bỏ theo hướng tệ hơn. LRU thì không bao giờ.
 
 <Note kind="gotcha">
-Đây là lý do câu "bọn tôi cho cache thêm bộ nhớ mà hit ratio lại tụt" là một báo
-lỗi có thật chứ không phải người ta nhầm. Nếu nghe thấy câu đó, hãy hỏi đang chạy
-chính sách eviction nào trước khi nghi ngờ người báo.
+Nên câu "bọn tôi cho cache thêm bộ nhớ mà hit ratio lại tụt" là một báo lỗi có
+thật. Hãy hỏi đang chạy chính sách nào trước khi nghi ngờ người báo.
 </Note>
 
-## Hệ thống thật chạy cái gì
+## Vì sao có CLOCK
 
-Không ai triển khai đúng bản trong sách giáo khoa, vì LRU chính xác thì cần khoá
-còn LFU chính xác thì cần heap.
+LRU buộc phải *ghi* mỗi lần đọc — đẩy mục đó về phía mới nhất. Trên một luồng
+thì miễn phí; trên sáu mươi tư luồng thì đó là một cái khoá nằm trên đường bận
+rộn nhất của bạn. CLOCK chỉ đặt đúng một bit, rồi quét một cây kim để tìm thứ
+chưa bị đụng từ lần quét trước. Tệ hơn nếu tính trên mỗi megabyte, tốt hơn nếu
+tính trên mức tranh chấp.
 
-- **Redis** không cài LRU thật. `allkeys-lru` lấy mẫu một nhúm key
-  (`maxmemory-samples`, mặc định 5) rồi loại cái tệ nhất mà nó nhìn thấy. Với mẫu
-  bằng năm, kết quả gần LRU tới mức bạn không phân biệt nổi, mà chỉ tốn một phần
-  nhỏ sổ sách. Redis 4.0 thêm `allkeys-lfu`, dùng một bộ đếm nhỏ tự phai theo thời
-  gian — chính cái phai đó là bộ máy chống pollution mà LFU cần.
-- **CDN** phần lớn chạy một thứ hao hao LRU trên từng máy edge, với điểm éo le là
-  mỗi edge có cache riêng. Một key rất hot ở Singapore có thể chưa bao giờ được
-  cache ở Frankfurt.
-- **Memcached** chạy LRU phân đoạn — các hàng đợi HOT, WARM và COLD, với luồng
-  nền chuyển các mục qua lại, để một thứ chỉ trúng đúng một lần không bao giờ đẩy
-  được thứ thật sự phổ biến ra ngoài.
-- **PostgreSQL** dùng clock sweep trên shared buffer, còn **Linux** giữ hai danh
-  sách trang active và inactive kèm bit tham chiếu. Cả hai đều là CLOCK, vì đúng
-  lý do tranh chấp ở trên.
-- **S3-FIFO** (2023) đi hướng ngược lại và cho thấy một cách sắp xếp FIFO thuần
-  khéo léo có thể thắng LRU trên một khối lượng lớn trace thật, mà vẫn giữ được
-  đặc tính không cần khoá của FIFO. Ý tưởng cũ nhất trong danh sách, làm cho tới
-  nơi.
+## Thực tế người ta chạy gì
 
-Hãy để ý quy luật. Mọi hệ thống chạy thật đều hoặc **xấp xỉ** chính sách của mình
-để khỏi phải phối hợp, hoặc **phân tầng** nó để chống pollution. Không ai cài
-thuật toán thuần, và lý do luôn là một trong hai điều đó.
+Không ai chạy bản trong sách. **Redis** lấy mẫu 5 key rồi loại cái tệ nhất nó
+thấy (`maxmemory-samples`); bộ đếm LFU của nó tự phai, và đó chính là bộ máy
+chống pollution mà LFU cần. **CDN** chạy thứ hao hao LRU trên từng edge — một key
+hot ở Singapore có thể chưa từng được cache ở Frankfurt. **Memcached** phân đoạn
+LRU để thứ chỉ trúng một lần không đẩy được thứ thật sự phổ biến ra ngoài.
 
-## Rút ra được gì
+## Rút ra
 
-- Mọi chính sách đều là một dự đoán. Gọi tên được dự đoán là biết khi nào nó hỏng.
-- OPT không xây được, và vẫn là con số đáng đem ra so sánh.
-- Traffic quyết định người thắng. Không có chính sách tốt nhất, chỉ có chính sách
-  tốt nhất *cho một pattern cụ thể*.
-- LRU bắt bạn ghi một lần cho mỗi lần đọc. Khi đã bận rộn, chính điều đó — chứ
-  không phải hit ratio — mới là thứ chọn chính sách cho bạn.
-- Hãy thắng RANDOM một khoảng rõ ràng, hoặc thôi đừng trả giá cho đống sổ sách.
+- Mọi chính sách đều là một dự đoán. Gọi tên nó là biết khi nào nó hỏng.
+- Traffic chọn người thắng, không phải thuật toán.
+- LRU tốn một lần ghi cho mỗi lần đọc. Ở quy mô lớn, chính điều đó quyết định,
+  không phải hit ratio.
+- Thắng RANDOM một khoảng rõ ràng, hoặc thôi đừng trả giá cho đống sổ sách.

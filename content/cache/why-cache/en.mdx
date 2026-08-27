@@ -1,135 +1,39 @@
-Open any web app, load a page, and look at the network tab. Some things come
-back in two milliseconds. Others take half a second, and you can feel the
-difference without measuring anything.
+Open the network tab. Some things come back in two milliseconds, some take half
+a second. Caching is just noticing which parts are slow, and arranging not to do
+them again.
 
-That gap is what caching is about. Not "making things fast" in the abstract —
-just noticing which parts of a request are slow, and arranging not to do them
-again.
+## Where does the time actually go?
 
-You do not need to know anything about hardware to follow this page. You need
-one idea: **some answers are close by and some are far away**, and the distance
-between them is much bigger than it looks.
+<Viz id="cacheJourney" />
 
-## Milliseconds are impossible to feel
+Change **where the cache lives** and watch how much of the path disappears.
+Three things fall straight out of that:
 
-Here is the problem with reasoning about speed on the web. Every number is in
-milliseconds. `1ms`, `25ms`, `900ms` — they all *sound* small, they all fit in
-the same little grey box in your dev tools, and none of them mean anything to a
-human being.
+- **Browser** — instant, and you cannot take it back until the TTL runs out.
+- **CDN edge** — nearly as fast, purgeable, but shared. Nothing per-user.
+- **Redis** — barely helps the page. It is there to keep the database alive.
 
-So let us cheat. **Stretch one millisecond into one full second** and look at
-the same list again.
+<Note kind="gotcha">
+Now switch **cache is warm** off. Every choice collapses back to the same full
+trip. A cold cache is not a cache — it is why a healthy service falls over ten
+seconds after a deploy.
+</Note>
+
+## How big are those gaps, really?
 
 <Viz id="cacheLatency" />
 
-Step down that ladder once. The exact numbers move around — your database is
-faster than mine, somebody's CDN is having a bad day — but the *shape* is
-always the same, and the shape is the whole lesson.
+One millisecond stretched into one second. If a Redis lookup is one second, that
+third-party API call is a quarter of an hour.
 
-Read it back in stretched time:
+Set both knobs to the same rung and the speedup collapses. That is the whole
+rule:
 
-- The browser already has it — **a blink.**
-- Redis, on your own network — **one second.**
-- A database query — **eight seconds.**
-- A CDN edge server in the user's city — **twenty-five seconds.**
-- Your own server, one continent away — **two minutes.**
-- Somebody else's API — **a quarter of an hour.**
+> **Cache across a real gap, or do not cache.**
 
-If reading from Redis is one second, then calling that third-party API is
-fifteen minutes. Nobody would put a fifteen-minute errand inside a loop on
-purpose. People do it in code all the time, because on the screen it just says
-`900ms`.
+## Take away
 
-<Note>
-This is the single most useful thing on the page. When you are about to add
-`await` to something, ask which rung it lives on. Not the exact number — the
-rung. That question alone will catch most of the performance problems you will
-ever write.
-</Note>
-
-## Why are the gaps so big?
-
-Two reasons, and both are refreshingly boring.
-
-**Things that are far away take time to reach.** A signal cannot cross the
-Atlantic and come back faster than about 60ms, no matter whose fibre it is or
-what you pay. That is not an engineering problem anyone is going to fix. It is
-why a CDN puts a copy of your page in the user's own city instead of trying to
-make your server faster.
-
-**Things that do work take time to do it.** A database query has to parse your
-SQL, plan it, find the rows and hand them back. A third-party API has to run
-somebody else's code, on somebody else's server, behind somebody else's queue.
-None of that is free, and none of it gets cheaper because you called it twice.
-
-A cache sidesteps both. It keeps the answer somewhere near, so you skip the
-distance, and it keeps the answer *already computed*, so you skip the work.
-
-## The one rule worth remembering
-
-Try this in the figure above: set both knobs — "your cache is at" and "the slow
-thing is at" — to the same rung. Watch the speedup collapse, and read the last
-caption. The sim will tell you to stop.
-
-That is the rule:
-
-> **A cache is only worth it when there is a real gap to close.**
-
-Caching a database query in another database buys you nothing and costs you a
-stale-data bug. Caching a slow API call in Redis buys you 900×, and is worth
-real effort. Caching a whole page at a CDN near your users can turn a two-second
-load into an instant one, which is roughly the entire business model of every
-CDN company.
-
-So before you add a cache, name the two things: what you are caching *in*, and
-what you are avoiding. If you cannot point at a gap between them, you are not
-building a cache. You are building a bug with a dashboard.
-
-## You already have more caches than you wrote
-
-One ordinary request to one ordinary web app passes through, roughly in order:
-
-1. the browser's own HTTP cache — and its DNS cache before that
-2. a CDN edge server, if you use one
-3. your framework's own cache (Next.js has several; so do Rails and Django)
-4. whatever your code memoised in memory during this request
-5. Redis or Memcached, if you added one
-6. the database's own query and buffer caches
-
-Six layers, most of which you did not write and cannot see. That matters for
-debugging more than for speed:
-
-- when something is inexplicably **fast**, one of these hit
-- when something is inexplicably **slow**, one of them missed
-- when something is inexplicably **wrong**, one of them is happily serving you
-  an answer from ten minutes ago
-
-That third case is the one that will cost you an afternoon. It is worth
-recognising early.
-
-## What a cache costs
-
-Caching is not free, and the price is not really memory.
-
-- **Stale data.** You now have two copies of the truth and they *will* disagree.
-  How much disagreement is acceptable is a product question, and it usually gets
-  answered by accident, by whoever wrote the cache.
-- **One more thing that can break.** The cache can be down, full, slow, or —
-  worst of all — empty, right when you need it most.
-- **Harder debugging.** "It works on my machine" and "it worked ten minutes ago"
-  are both, very often, a cache.
-- **A spike waiting to happen.** A cache can quietly turn steady traffic into
-  one enormous synchronised burst. That is the thundering-herd page, and it is
-  worth reading before it happens to you rather than after.
-
-None of that is an argument against caching. It is an argument for caching *on
-purpose*: know the gap you are closing, know what "out of date" means for this
-particular data, and know what happens the first moment the cache is empty.
-
-## What to take away
-
-- Stretch milliseconds into seconds and slow code starts sounding as bad as it is.
-- The rungs are 10× to 100× apart. Learn the shape, forget the digits.
-- Cache across a real gap, or do not cache.
-- You already have about six layers of caching. Yours is the seventh, and the
-  only one whose correctness is your problem.
+- **Where** you cache matters more than **that** you cache.
+- Closer to the user is faster and harder to invalidate. Choose on purpose.
+- Redis protects your database, not your page load.
+- The first request after every deploy pays full price.
