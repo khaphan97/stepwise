@@ -1,22 +1,24 @@
 # stepwise — design
 
-Visual, animated explanations of hard technical concepts. Public teaching site.
-Dark "oscilloscope" aesthetic. Bilingual EN/VI. Every concept is a scrubbable
-state machine with a code panel that highlights the line currently executing.
+Visual, animated explanations of hard technical concepts, written for working
+web developers and for people who are not one yet. Public teaching site. Dark
+"oscilloscope" aesthetic. Bilingual EN/VI. Every concept is a scrubbable state
+machine with a code panel that highlights the line currently executing.
 
 ## Decisions
 
 | Axis | Choice |
 |---|---|
-| Audience | Public teaching site — SEO, shareable, cold-readable |
+| Audience | Web developers, beginners included — no systems background assumed |
+| Voice | Plain language, jargon defined on first use, examples from real web stacks |
 | Stack | Next.js 15 App Router, TypeScript, Tailwind v4, `motion` (Framer Motion) |
 | Content | MDX prose per locale + React viz components registered by id |
 | i18n | `next-intl`, `/[locale]/...`, EN is source of truth |
 | Viz UX | Step-through + play + knobs, caption per step |
 | Code | Panel beside the viz, active line synced to the step |
 | Visuals | Near-black, one accent hue per topic, mono labels, glow on active |
-| v1 scope | Cache — 8 concepts, basics through distributed reality |
-| Ceiling | Ends in production distributed-systems territory |
+| v1 scope | Cache — 9 concepts, browser through origin |
+| Ceiling | Ends where a busy production web app actually hurts |
 
 ## The core abstraction
 
@@ -68,30 +70,44 @@ The chrome (transport, knobs, metrics, caption, code panel) is inherited.
 
 ## Cache curriculum (v1)
 
-Each row: the concept, and the specific thing the animation must make obvious.
+Aimed squarely at web work: the ladder runs browser → CDN → origin → Redis →
+database, and the examples are HTTP headers, cache keys and `maxmemory-policy`
+rather than cache lines and buffer pools. Anything that only pays off inside an
+operating system or a storage engine belongs to the database topic instead.
 
-1. **Why cache at all** — the latency pyramid at human scale (1ns = 1s).
-   A request walking L1 → RAM → SSD → network, cost bar growing 10^n.
-2. **Anatomy: hit, miss, capacity** — the request loop, hit-ratio meter
-   converging live.
-3. **Eviction policies** — FIFO / LRU / LFU / RANDOM racing on the *same*
-   trace, side by side. Bélády's anomaly visible: FIFO getting worse with a
+Each row: the concept, and the specific thing the animation has to make obvious.
+
+1. **Why your app keeps waiting** — the latency ladder, with 1ms stretched to
+   1s. A request walking browser → Redis → database → CDN edge → origin →
+   third-party API, the bar growing 10^n at every rung.
+2. **How a cache actually works** — the four-step loop, hit-ratio meter
+   converging live, and the cold start that takes a service down after a deploy.
+3. **The cache you already have** — `Cache-Control`, `ETag`, `304 Not Modified`.
+   The request/response handshake animated, with `max-age`, `no-store` and
+   `immutable` changing what the browser is allowed to do.
+4. **What to drop when it's full** — FIFO / LRU / LFU / CLOCK / RANDOM racing on
+   the *same* traffic. Bélády's anomaly visible: FIFO getting worse with a
    bigger cache.
-4. **Locality is the whole game** — zipf vs sequential scan vs loop. Draws the
-   hit-ratio-vs-capacity curve as it runs; a scan flushing everything.
-5. **Write policies** — write-through / write-back / write-around, dirty bits,
-   and a "pull the power cord" button that shows exactly what you lost.
-6. **TTL, staleness, invalidation** — values aging on a timeline, stale reads
-   flagged red; TTL vs explicit invalidation vs versioned keys.
-7. **Thundering herd** — 1000 concurrent requests hit one expired key. Then
-   toggle single-flight, early recompute, TTL jitter, and watch origin load
-   collapse. The money page.
-8. **Sharding & consistent hashing** — `hash % N` catastrophe (add one node,
-   remap ~everything) vs a hash ring with virtual nodes (remap 1/N).
-   Live count of displaced keys.
+5. **Why some caches work and others don't** — zipf vs sequential scan vs loop.
+   Draws the hit-ratio-vs-capacity curve as it runs; one crawler flushing
+   everything.
+6. **Getting answers closer to your users** — a request finding an edge, cache
+   keys and `Vary` splitting one page into many, and a purge propagating. Live
+   count of what each edge is actually holding.
+7. **What happens to the cache when you write?** — cache-aside, write-through
+   and delete-on-write, plus a "two requests race" button that shows exactly
+   which stale value gets left behind.
+8. **Stale pages, and how to fix them** — values ageing on a timeline, stale
+   reads flagged red; TTL vs explicit purge vs versioned keys.
+9. **When one expired key floods your API** — 1000 concurrent readers hit one
+   expired key. Then toggle single-flight, early recompute and TTL jitter, and
+   watch origin load collapse. The money page.
 
-Stretch: cross-node coherence — write to A, read stale from B, pub/sub
-invalidation, and why "cache invalidation is one of the two hard problems".
+Stretch, in rough order of appeal: client-side caches (SWR / React Query and
+the browser's own), then sharding and consistent hashing — `hash % N`
+catastrophe vs a ring with virtual nodes — then cross-node coherence: write to
+A, read stale from B, and why "cache invalidation is one of the two hard
+problems".
 
 ## Later pillars
 

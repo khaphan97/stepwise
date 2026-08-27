@@ -101,9 +101,16 @@ canonical URLs follow the site to a custom domain with no code change. Set
 
 ## Status
 
-Caching: 4 of 8 concepts published — `why-cache`, `anatomy`, `eviction`,
-`thundering-herd`. The remaining four (`locality`, `write-policies`,
-`invalidation`, `sharding`) are listed on the topic page as in progress and
-deliberately not linked. Database, DSA and security are outlined in `DESIGN.md`.
+Caching: 4 of 9 concepts published — `why-cache`, `anatomy`, `eviction`,
+`thundering-herd`. The remaining five (`http-caching`, `locality`, `cdn-edge`,
+`write-policies`, `invalidation`) are listed on the topic page as in progress
+and deliberately not linked. Database, DSA and security are outlined in
+`DESIGN.md`.
+
+The cache topic is written for web developers with no systems background: the
+latency ladder runs browser → Redis → database → CDN edge → origin → third-party
+API, and the examples are HTTP headers, cache keys and `maxmemory-policy`. If a
+concept only pays off inside an operating system or a storage engine, it belongs
+to the database topic instead.
 
 See `DESIGN.md` for the design decisions and the full curriculum.

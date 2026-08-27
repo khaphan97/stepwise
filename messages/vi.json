@@ -14,24 +14,24 @@
     "next": "Tiếp"
   },
   "home": {
-    "eyebrow": "Giải thích kỹ thuật bằng tương tác",
+    "eyebrow": "Học bằng cách xem nó chạy",
     "headline": "Những phần khó, được mô phỏng.",
-    "sub": "Mỗi khái niệm ở đây là một cái máy bạn có thể dừng, tua lại và chọc thử. Đổi tham số, xem điều kiện bất biến bị phá vỡ, rồi đọc đúng dòng code đã gây ra chuyện đó.",
+    "sub": "Mỗi khái niệm ở đây là một cái máy bạn có thể dừng, tua lại và chọc thử. Đổi một tuỳ chọn, xem nó hỏng ra sao, rồi đọc đúng dòng code đã làm nó hỏng. Không cần biết trước gì cả.",
     "startWith": "Bắt đầu với caching",
     "topicsHeading": "Chủ đề",
     "howHeading": "Các trang này hoạt động thế nào",
     "how": {
       "step": {
         "title": "Không có gì chạy vụt qua bạn",
-        "body": "Mỗi animation là một state machine. Bước từng sự kiện một, hoặc tua ngược về đúng lúc mọi thứ đổ vỡ — trạng thái được tính lại thật, không phải diễn."
+        "body": "Mỗi khung hình đều được tính lại từ đầu, nên bạn có thể bước từng sự kiện một hoặc tua ngược về đúng lúc mọi thứ đổ vỡ. Không có gì là diễn, và không có gì chạy mất khỏi bạn."
       },
       "code": {
         "title": "Code tự sáng đúng dòng",
-        "body": "Cạnh mỗi animation là một implementation thật. Dòng code tạo ra bước hiện tại sẽ sáng lên, để hình vẽ và code không còn sống ở hai thế giới khác nhau."
+        "body": "Cạnh mỗi animation là code thật, chạy được. Dòng tạo ra bước bạn đang nhìn sẽ sáng lên, để hình vẽ và code không bao giờ lệch nhau."
       },
       "knobs": {
         "title": "Cố tình làm nó hỏng",
-        "body": "Thu nhỏ cache, làm lệch traffic, rút phích điện. Mọi bài học thú vị đều nằm ở phía bên kia của một tham số mà người ta dặn bạn đừng chạm vào."
+        "body": "Thu nhỏ cache, làm lệch traffic, rút phích điện. Phần lớn bài học thú vị nằm ở phía bên kia của một tuỳ chọn mà ai đó dặn bạn đừng chạm vào."
       }
     }
   },
@@ -47,8 +47,8 @@
   "topics": {
     "cache": {
       "title": "Caching",
-      "tagline": "Đổi bộ nhớ lấy thời gian, và đổi tính đúng đắn lấy cả hai",
-      "blurb": "Từ chuyện vì sao cần cache, xuống tới những cơn thundering herd và stale read làm sập production lúc 3 giờ sáng."
+      "tagline": "Làm những phần chậm của app thấy như tức thì",
+      "blurb": "Bắt đầu từ chuyện một request web tiêu thời gian vào đâu, rồi đi dần tới những trang dữ liệu cũ và những cú dồn traffic từng làm sập web thật. Không cần nền tảng hệ thống."
     },
     "database": {
       "title": "Database",
@@ -69,36 +69,40 @@
   "concepts": {
     "cache": {
       "why-cache": {
-        "title": "Vì sao phải cache",
-        "summary": "Kim tự tháp latency, quy về thang thời gian của con người. Khi một nanosecond trở thành một giây, mọi quyết định về cache đều thôi trừu tượng."
+        "title": "Vì sao app của bạn cứ phải chờ",
+        "summary": "Thời gian trong một request web thật ra đi đâu. Kéo một mili-giây thành một giây là thấy ngay chỗ chờ nào đáng bỏ đi."
       },
       "anatomy": {
-        "title": "Giải phẫu: hit, miss, capacity",
-        "summary": "Toàn bộ vòng lặp trong một animation — tra cứu, miss, trả giá cho origin, nạp vào, và xem hit ratio bò lên từ trạng thái cold start."
+        "title": "Cache hoạt động thế nào",
+        "summary": "Tất cả chỉ có bốn bước: tra, trúng, trượt, lưu lại. Bước qua một lượt là mấy từ chuyên môn hết còn đáng sợ."
+      },
+      "http-caching": {
+        "title": "Cái cache bạn đã có sẵn",
+        "summary": "Trình duyệt nào cũng có một cái, và Cache-Control với ETag là cách bạn nói chuyện với nó. Phần lớn website vô tình để nó tắt hẳn."
       },
       "eviction": {
-        "title": "Eviction: đoán xem cái gì sẽ được cần",
-        "summary": "LRU, LFU, FIFO, CLOCK và một cú tung xu, chạy trên cùng một trace. Chính sách eviction là một vụ cá cược về tương lai dựa trên bằng chứng của quá khứ."
+        "title": "Bỏ cái gì khi cache đầy",
+        "summary": "LRU, LFU, FIFO và một cú tung xu, chạy đua trên cùng một luồng traffic. Chọn cái nào cũng là đoán xem lát nữa bạn sẽ cần gì."
       },
       "locality": {
-        "title": "Locality quyết định tất cả",
-        "summary": "Vì sao traffic lệch làm cache trông thiên tài, còn một cú full scan làm nó trông vô dụng. Pattern truy cập quan trọng hơn cả policy."
+        "title": "Vì sao cache chỗ này ăn, chỗ kia thì không",
+        "summary": "Vài trang cực hot làm cache trông như thiên tài. Một con crawler đọc mọi thứ đúng một lần làm nó trông vô dụng. Traffic của bạn quyết định chuyện này, không phải cache."
+      },
+      "cdn-edge": {
+        "title": "Đưa câu trả lời tới gần người dùng hơn",
+        "summary": "CDN là cái cache bạn thuê ở thành phố của người khác. Cache key, Vary và purge mới là phần thú vị — và cũng là phần hay hỏng."
       },
       "write-policies": {
-        "title": "Ghi: through, back, around",
-        "summary": "Một lệnh ghi rơi vào đâu, khi nào nó thật sự bền vững, và bạn mất chính xác những gì nếu mất điện giữa đường."
+        "title": "Ghi dữ liệu thì cache ra sao?",
+        "summary": "Cache-aside, write-through và xoá-khi-ghi: ba cách để một thay đổi vừa được lưu không hiện ra chậm mất mười phút."
       },
       "invalidation": {
-        "title": "TTL, dữ liệu cũ và invalidation",
-        "summary": "Mỗi giá trị trong cache là một lời khẳng định về quá khứ. TTL, invalidation tường minh và key có version là ba cách khác nhau để chọn xem bạn chịu sai tới mức nào."
+        "title": "Dữ liệu cũ, và cách sửa",
+        "summary": "Mỗi giá trị trong cache là một lời khẳng định về quá khứ. TTL, purge và key có version là ba cách khác nhau để chọn xem bạn chịu sai tới mức nào."
       },
       "thundering-herd": {
-        "title": "Thundering herd",
-        "summary": "Một key rất hot hết hạn, và một nghìn request đồng loạt quyết định tính lại nó. Rồi bật single-flight, early recompute và TTL jitter lên, xem origin sống sót."
-      },
-      "sharding": {
-        "title": "Sharding & consistent hashing",
-        "summary": "Thêm một node vào cluster chia theo modulo là bạn làm mất hiệu lực gần như toàn bộ cache. Hash ring biến thảm hoạ đó thành một sai số làm tròn."
+        "title": "Khi một key hết hạn làm ngập API",
+        "summary": "Một trang hot hết hạn, cả nghìn người cùng lúc dựng lại nó. Rồi bật single-flight, refresh sớm và một chút jitter lên, xem nó sống sót."
       }
     }
   },
@@ -140,9 +144,9 @@
       "scheme": "Cách phân bổ",
       "originLatency": "Latency của origin",
       "scale": "Thang đo",
-      "humanScale": "Thang người (1ns = 1s)",
-      "cacheTier": "Cache nằm ở",
-      "originTier": "Origin nằm ở"
+      "humanScale": "Thang người (1ms = 1s)",
+      "cacheTier": "Cache của bạn ở",
+      "originTier": "Thứ chậm nằm ở"
     },
     "options": {
       "policy": {
@@ -170,13 +174,14 @@
         "ring": "Consistent hash ring"
       },
       "tier": {
-        "l1": "L1 cache",
-        "l2": "L2 cache",
-        "ram": "RAM chính",
-        "ssd": "Đọc NVMe SSD",
-        "dc": "RTT cùng datacenter",
-        "hdd": "Seek trên đĩa cơ",
-        "continent": "RTT xuyên lục địa"
+        "browser": "Cache của trình duyệt",
+        "memory": "RAM của server bạn",
+        "redis": "Redis, cùng vùng",
+        "db": "Một câu query DB",
+        "edge": "CDN edge, cùng thành phố",
+        "origin": "Origin, cùng châu lục",
+        "overseas": "Origin, khác châu lục",
+        "thirdparty": "API của bên thứ ba"
       }
     },
     "metrics": {
@@ -256,27 +261,28 @@
       }
     },
     "cacheLatency": {
-      "title": "Kim tự tháp latency ở thang thời gian người",
+      "title": "Câu trả lời phải đi bao xa",
       "caption": {
-        "intro": "Bảy chỗ mà máy tính có thể đi lấy một byte, vẽ trên thang log. Hãy bước xuống dần và xem cột dài ra — rồi xem chuyện gì xảy ra với các con số ở thang người bên phải.",
+        "intro": "Tám chỗ mà app của bạn có thể lấy câu trả lời, vẽ trên thang log. Bước xuống từng nấc và xem cột dài ra — rồi nhìn các con số bên phải, nơi một mili-giây đã được kéo dãn thành trọn một giây.",
+        "compareIntro": "Giờ mới tới quyết định thật sự quan trọng. Cache của bạn nằm ở một nấc, còn thứ bạn đang cố né nằm ở nấc khác, và khoảng cách giữa chúng — ở đây là {speedup}× — chính là toàn bộ giá trị của caching. Không có thông số nào khác quan trọng hơn con số này.",
+        "effective": "Với hit ratio {percent}%, một request trung bình tốn đúng như cột xanh: rẻ hơn {saved}% so với việc lần nào cũng đi đường vòng.",
+        "closing": "Một lần trúng rẻ hơn một lần trượt {speedup}×, và điều đó đáng để bỏ công ra làm. Nhưng hãy nhìn hình dạng: đi từ 50% lên 95% tiết kiệm nhiều hơn hẳn so với từ 95% lên 99%. Đuổi theo vài điểm hit ratio cuối cùng thường là chọn sai việc.",
+        "sameBand": "Cẩn thận — hai nấc này chỉ cách nhau {speedup}×. Đặt cache ở đây tốn bộ nhớ, tốn độ phức tạp và tặng kèm cả một họ bug dữ liệu cũ, mà gần như không mua được gì. Caching chỉ đáng khi có một khoảng cách thật để lấp.",
         "tier": {
-          "l1": "L1 cache: khoảng 1 nanosecond. Ở thang của ta, một giây — đúng một nhịp tim. Mọi thứ phía dưới đều đo so với mốc này.",
-          "l2": "L2 cache: khoảng 4ns, tức bốn giây. Vẫn nằm trong chip, vẫn coi như miễn phí.",
-          "ram": "RAM chính: khoảng 100ns, tức gần hai phút. Tệ hơn L1 một trăm lần — và đây chính là thứ bộ nhớ mà ai cũng gọi là nhanh.",
-          "ssd": "Một lượt đọc ngẫu nhiên trên NVMe SSD: khoảng 16µs. Bốn tiếng rưỡi. Bạn vừa ra khỏi con chip, và các con số thôi dễ thương.",
-          "dc": "Một vòng round trip tới máy khác trong cùng datacenter: khoảng 0.5ms. Gần sáu ngày. Mạng chậm không phải vì bandwidth — nó chậm vì khoảng cách, vì hàng đợi và vì số chặng.",
-          "hdd": "Một lần seek trên đĩa cơ: khoảng 2ms. Hơn ba tuần. Đây là lý do các database phải vất vả biến I/O ngẫu nhiên thành I/O tuần tự.",
-          "continent": "Một vòng round trip giữa hai lục địa: khoảng 150ms. Gần năm năm. Không có kỹ thuật khéo nào thắng được tốc độ ánh sáng; cách duy nhất là đừng đi chuyến đó."
-        },
-        "compareIntro": "Giờ mới tới quyết định thật. Cache của bạn nằm ở một tầng, origin nằm ở tầng khác, và tỉ số giữa chúng — ở đây là {speedup}× — chính là toàn bộ giá trị của việc caching. Không có thông số nào khác của cache quan trọng hơn con số này.",
-        "effective": "Với hit ratio {percent}%, một request trung bình tốn đúng như cột xanh phía dưới: rẻ hơn {saved}% so với việc lần nào cũng đi tới origin.",
-        "closing": "Một lần hit rẻ hơn một lần miss {speedup}×, và điều đó đáng để bỏ công kỹ thuật ra làm. Nhưng hãy để ý hình dạng: đi từ 50% lên 95% tiết kiệm nhiều hơn hẳn so với đi từ 95% lên 99%. Đuổi theo vài điểm hit ratio cuối cùng thường là chọn sai việc.",
-        "sameBand": "Cẩn thận. Cache và origin của bạn chỉ cách nhau {speedup}×, nên caching giữa hai chỗ đó tốn bộ nhớ, tốn độ phức tạp và tặng thêm cả một lớp bug dữ liệu cũ, mà gần như không mua được gì. Caching chỉ đáng khi nó bước qua ranh giới giữa các tầng."
+          "browser": "Trình duyệt đã có sẵn rồi. Không mạng, không server, bạn không trả gì cả — đây là cái cache duy nhất làm hoá đơn của bạn nhỏ đi chứ không lớn thêm. Cũng là cái khó lấy lại nhất khi nó sai.",
+          "memory": "Một cái Map nằm ngay trong server đang chạy. Chậm gấp đôi trình duyệt và vẫn coi như miễn phí — nhưng nó chết theo tiến trình, và mỗi instance giữ một bản riêng.",
+          "redis": "Redis trong cùng mạng. Khoảng một mili-giây, và đây là cái mốc: nhớ cột này là một giây thì cả cái thang phía dưới tự khớp. Mọi instance dùng chung, đó chính là lý do nó tồn tại.",
+          "db": "Một câu query có index. Không có gì cầu kỳ, không có gì chậm — tám giây ở thang của chúng ta. Không ai gọi nó là chậm, cho tới khi một trang gọi bốn mươi câu như vậy.",
+          "edge": "Một máy CDN đặt ngay trong thành phố của người dùng. Hai mươi lăm mili-giây, phần lớn là tốc độ ánh sáng, và không dòng code nào của bạn thắng được nó. Đưa câu trả lời tới gần người dùng đến thế chính là việc của CDN.",
+          "origin": "Server của chính bạn, cùng châu lục, và cache đã trượt. Một trăm hai mươi mili-giây — hai phút ở thang của chúng ta — và đây là lúc người dùng bắt đầu cảm nhận được.",
+          "overseas": "Vẫn server đó, nhưng người dùng ở bên kia đại dương. Ba trăm năm mươi mili-giây, và bạn không làm gì sai cả: khoảng cách vốn đã đắt. Đây đúng là cái cột mà CDN sinh ra để xoá đi.",
+          "thirdparty": "Gọi API của người khác. Gần trọn một giây — mười lăm phút ở thang của chúng ta — và bạn không kiểm soát được gì hết. Nếu cả đời chỉ cache đúng một thứ, hãy cache cái này."
+        }
       },
       "axis": {
-        "human": "NẾU 1 NANOSECOND LÀ 1 GIÂY",
-        "real": "LATENCY THẬT, THANG LOG",
-        "effective": "LATENCY HIỆU DỤNG · HIT RATIO {percent}%"
+        "human": "NẾU 1 MILI-GIÂY LÀ 1 GIÂY",
+        "real": "THỜI GIAN THẬT, THANG LOG",
+        "effective": "REQUEST TRUNG BÌNH · HIT RATIO {percent}%"
       }
     }
   },

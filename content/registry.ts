@@ -4,6 +4,11 @@ import type { SimId } from "@/lib/sim/registry";
  * The curriculum. Titles and summaries live in the message catalogs (they are
  * translated); this file holds only the structure, so ordering, levels and
  * publication state cannot drift between languages.
+ *
+ * Cache is aimed at web developers with no systems background: it starts at
+ * where a request spends its time and stays in browser / CDN / Redis / origin
+ * territory throughout. Concepts that only pay off inside an operating system
+ * or a storage engine belong to the database topic, not here.
  */
 
 export const TOPIC_IDS = ["cache", "database", "dsa", "security"] as const;
@@ -47,6 +52,7 @@ export const TOPICS: Record<TopicId, Topic> = {
         viz: "cacheEviction",
         published: true,
       },
+      { slug: "http-caching", level: "basic", minutes: 9, published: false },
       {
         slug: "eviction",
         level: "core",
@@ -55,6 +61,7 @@ export const TOPICS: Record<TopicId, Topic> = {
         published: true,
       },
       { slug: "locality", level: "core", minutes: 10, published: false },
+      { slug: "cdn-edge", level: "core", minutes: 11, published: false },
       { slug: "write-policies", level: "core", minutes: 10, published: false },
       { slug: "invalidation", level: "advanced", minutes: 12, published: false },
       {
@@ -64,7 +71,6 @@ export const TOPICS: Record<TopicId, Topic> = {
         viz: "cacheStampede",
         published: true,
       },
-      { slug: "sharding", level: "advanced", minutes: 14, published: false },
     ],
   },
   database: { id: "database", status: "soon", concepts: [] },

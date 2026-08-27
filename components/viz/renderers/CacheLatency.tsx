@@ -17,10 +17,18 @@ const TEXT_X = BAR_X + BAR_MAX + 12;
 
 const H = ROW_Y0 + TIERS.length * PITCH + 78;
 
-/** Log axis, because the range spans eight orders of magnitude. */
-const AXIS_TOP = Math.log10(150_000_000) + 1;
-const barWidth = (nanos: number) =>
-  Math.max(6, ((Math.log10(nanos) + 1) / AXIS_TOP) * BAR_MAX);
+/**
+ * Log axis, because the ladder spans four orders of magnitude. Derived from
+ * TIERS rather than hardcoded, so retiering the sim cannot silently squash the
+ * bars. The floor keeps the fastest rung visible; the ceiling catches the
+ * effective-latency bar, which can land just past the slowest tier.
+ */
+const AXIS_MIN = Math.log10(Math.min(...TIERS.map((t) => t.nanos)));
+const AXIS_MAX = Math.log10(Math.max(...TIERS.map((t) => t.nanos)));
+const barWidth = (nanos: number) => {
+  const frac = (Math.log10(nanos) - AXIS_MIN) / (AXIS_MAX - AXIS_MIN);
+  return Math.min(BAR_MAX, Math.max(6, frac * BAR_MAX));
+};
 
 export function CacheLatencyViz({ frame, player }: RendererProps<LatencyState>) {
   const t = useTranslations("viz");

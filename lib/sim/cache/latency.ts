@@ -2,26 +2,28 @@ import { codeBlock, l, b, type TaggedCode } from "../code";
 import { bool, str, type Frame, type Params, type Sim } from "../types";
 
 /* ═══════════════════════════════════════════════════════════════════════════
-   The latency pyramid, at human scale.
+   How far the answer has to travel, at human scale.
 
-   Nobody has intuition for a nanosecond, which is why "memory is fast and the
-   network is slow" stays a slogan instead of becoming a design instinct. Scale
-   1ns up to 1s and the numbers turn into things a person can picture: a
-   heartbeat, a coffee break, a holiday.
+   Web work is measured in milliseconds, and nobody has intuition for a
+   millisecond either. Scale 1ms up to 1s and the ladder turns into things a
+   person can picture: a blink, a coffee, a lunch break. Suddenly "we call that
+   API on every render" sounds as bad as it actually is.
 
-   Figures are the widely-cited orders of magnitude (Jeff Dean's latency
-   numbers, updated for NVMe). They are meant to be right to within a factor of
-   two, which is all any of these decisions need.
+   Figures are honest orders of magnitude for a normal web stack, not bests. A
+   Redis GET on the same network really is about a millisecond; a third-party
+   API really can take most of a second. They are meant to be right within a
+   factor of two, which is all any of these decisions need.
    ═══════════════════════════════════════════════════════════════════════════ */
 
 export type TierId =
-  | "l1"
-  | "l2"
-  | "ram"
-  | "ssd"
-  | "dc"
-  | "hdd"
-  | "continent";
+  | "browser"
+  | "memory"
+  | "redis"
+  | "db"
+  | "edge"
+  | "origin"
+  | "overseas"
+  | "thirdparty";
 
 export type Tier = {
   id: TierId;
@@ -29,19 +31,20 @@ export type Tier = {
 };
 
 export const TIERS: Tier[] = [
-  { id: "l1", nanos: 1 },
-  { id: "l2", nanos: 4 },
-  { id: "ram", nanos: 100 },
-  { id: "ssd", nanos: 16_000 },
-  { id: "dc", nanos: 500_000 },
-  { id: "hdd", nanos: 2_000_000 },
-  { id: "continent", nanos: 150_000_000 },
+  { id: "browser", nanos: 50_000 }, //     0.05 ms
+  { id: "memory", nanos: 100_000 }, //     0.1 ms
+  { id: "redis", nanos: 1_000_000 }, //    1 ms
+  { id: "db", nanos: 8_000_000 }, //       8 ms
+  { id: "edge", nanos: 25_000_000 }, //   25 ms
+  { id: "origin", nanos: 120_000_000 }, // 120 ms
+  { id: "overseas", nanos: 350_000_000 }, // 350 ms
+  { id: "thirdparty", nanos: 900_000_000 }, // 900 ms
 ];
 
 export type LatencyState = {
   /** the tier this frame is talking about, if any */
   focus: TierId | null;
-  /** tiers unveiled so far — the pyramid draws itself as you step */
+  /** tiers unveiled so far — the ladder draws itself as you step */
   revealed: TierId[];
   humanScale: boolean;
   cacheTier: TierId;
@@ -59,18 +62,18 @@ export type LatencyState = {
 const CODE: TaggedCode = codeBlock("ts", [
   l(null, "// What a cache actually buys you, in one line."),
   b(),
-  l("consts", "const T_hit  = 100        // ns  — local memory"),
-  l("consts", "const T_miss = 500_000    // ns  — datacenter RTT"),
+  l("consts", "const hit  = 1     // ms — Redis, same region"),
+  l("consts", "const miss = 900   // ms — a third-party API"),
   b(),
-  l("formula", "const effective = (h) => T_hit + (1 - h) * T_miss"),
+  l("formula", "const avg = (h) => hit + (1 - h) * miss"),
   b(),
-  l("h0", "effective(0.00)   //  500_100 ns   no cache at all"),
-  l("h50", "effective(0.50)   //  250_100 ns   half cached"),
-  l("h95", "effective(0.95)   //   25_100 ns   a good cache"),
-  l("h99", "effective(0.99)   //    5_100 ns   excellent"),
+  l("h0", "avg(0.00)   // 901 ms   no cache at all"),
+  l("h50", "avg(0.50)   // 451 ms   half of them cached"),
+  l("h95", "avg(0.95)   //  46 ms   a good cache"),
+  l("h99", "avg(0.99)   //  10 ms   an excellent one"),
   b(),
-  l("lesson", "// The gap between the two constants is the whole"),
-  l("lesson", "// prize. Cache across a tier boundary, or not."),
+  l("lesson", "// The gap between the two numbers is the"),
+  l("lesson", "// whole prize. No gap, no reason to cache."),
 ]);
 
 const cap = (key: string, vars?: Record<string, string | number>) => ({
@@ -89,14 +92,14 @@ export const latencySim: Sim<LatencyState> = {
       kind: "select",
       id: "cacheTier",
       label: "cacheTier",
-      default: "ram",
+      default: "redis",
       options: tierOptions,
     },
     {
       kind: "select",
       id: "originTier",
       label: "originTier",
-      default: "dc",
+      default: "thirdparty",
       options: tierOptions,
     },
   ],
@@ -111,11 +114,10 @@ export const latencySim: Sim<LatencyState> = {
 
   run(p: Params): Frame<LatencyState>[] {
     const humanScale = bool(p, "humanScale", true);
-    const cacheTier = str(p, "cacheTier", "ram") as TierId;
-    const originTier = str(p, "originTier", "dc") as TierId;
+    const cacheTier = str(p, "cacheTier", "redis") as TierId;
+    const originTier = str(p, "originTier", "thirdparty") as TierId;
 
-    const nanosOf = (id: TierId) =>
-      TIERS.find((t) => t.id === id)?.nanos ?? 1;
+    const nanosOf = (id: TierId) => TIERS.find((t) => t.id === id)?.nanos ?? 1;
 
     const cacheNanos = nanosOf(cacheTier);
     const originNanos = nanosOf(originTier);
@@ -137,7 +139,11 @@ export const latencySim: Sim<LatencyState> = {
       codeLine?: number | number[],
     ) => {
       frames.push({
-        state: { ...st, revealed: st.revealed.slice(), compare: st.compare && { ...st.compare } },
+        state: {
+          ...st,
+          revealed: st.revealed.slice(),
+          compare: st.compare && { ...st.compare },
+        },
         caption,
         codeLine,
         metrics: {
@@ -150,7 +156,7 @@ export const latencySim: Sim<LatencyState> = {
 
     snap(cap("intro"));
 
-    // walk down the hierarchy, one tier per frame
+    // walk down the ladder, one rung per frame
     for (const tier of TIERS) {
       st.revealed.push(tier.id);
       st.focus = tier.id;
@@ -166,7 +172,10 @@ export const latencySim: Sim<LatencyState> = {
       hitRatio: 0,
       effective: originNanos,
     };
-    snap(cap("compareIntro", { speedup: Math.round(speedup) }), CODE.all("consts"));
+    snap(
+      cap("compareIntro", { speedup: Math.round(speedup) }),
+      CODE.all("consts"),
+    );
 
     for (const h of [0, 0.5, 0.95, 0.99]) {
       st.compare = {
@@ -187,13 +196,15 @@ export const latencySim: Sim<LatencyState> = {
       snap(
         cap("effective", {
           percent: Math.round(h * 100),
-          saved: Math.round((1 - (cacheNanos + (1 - h) * originNanos) / originNanos) * 100),
+          saved: Math.round(
+            (1 - (cacheNanos + (1 - h) * originNanos) / originNanos) * 100,
+          ),
         }),
         line,
       );
     }
 
-    // the honest closing note: caching inside one tier is nearly pointless
+    // the honest closing note: caching something already fast is pointless
     const sameBand = speedup < 10;
     snap(
       sameBand

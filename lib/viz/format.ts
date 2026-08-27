@@ -45,9 +45,15 @@ export function formatMetric(
   }
 }
 
-/** Latency at human scale: 1ns becomes 1s. Used by the latency pyramid. */
+/**
+ * Latency at human scale: 1ms becomes 1s. Used by the latency ladder.
+ *
+ * Web work is measured in milliseconds, so that is the unit worth stretching.
+ * A Redis lookup becomes a second and a slow third-party call becomes a quarter
+ * of an hour, which is roughly how they feel to whoever is waiting.
+ */
 export function humanScaleTime(nanos: number): string {
-  const seconds = nanos; // 1ns : 1s
+  const seconds = nanos / 1e6; // 1ms : 1s
   if (seconds < 60) return `${trim(seconds)} s`;
   if (seconds < 3600) return `${trim(seconds / 60)} min`;
   if (seconds < 86400) return `${trim(seconds / 3600)} hours`;

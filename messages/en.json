@@ -14,24 +14,24 @@
     "next": "Next"
   },
   "home": {
-    "eyebrow": "Interactive engineering explainers",
+    "eyebrow": "Learn it by watching it run",
     "headline": "The hard parts, animated.",
-    "sub": "Every concept here is a machine you can stop, rewind and poke. Change the parameters, watch the invariant break, and read the line of code that did it.",
+    "sub": "Every concept here is a machine you can stop, rewind and poke at. Change a setting, watch the thing break, and read the exact line of code that broke it. No background assumed.",
     "startWith": "Start with caching",
     "topicsHeading": "Topics",
     "howHeading": "How these pages work",
     "how": {
       "step": {
         "title": "Nothing autoplays past you",
-        "body": "Every animation is a state machine. Step forward one event at a time, or scrub back to the moment it went wrong — the state is recomputed, never faked."
+        "body": "Every frame is worked out from scratch, so you can step forward one event at a time or scrub back to the moment it went wrong. Nothing is faked, and nothing runs away from you."
       },
       "code": {
         "title": "The code highlights itself",
-        "body": "Beside each animation is a real implementation. The line that produced the current step lights up, so the picture and the code never live in separate worlds."
+        "body": "Beside each animation is real, working code. The line that produced the step you are looking at lights up, so the picture and the code never drift apart."
       },
       "knobs": {
         "title": "Break it on purpose",
-        "body": "Shrink the cache, skew the traffic, pull the power cord. The interesting lessons are all on the other side of a parameter you were told not to touch."
+        "body": "Shrink the cache, skew the traffic, pull the plug. Most of the interesting lessons are on the other side of a setting somebody told you not to touch."
       }
     }
   },
@@ -47,8 +47,8 @@
   "topics": {
     "cache": {
       "title": "Caching",
-      "tagline": "Trading memory for time, and correctness for both",
-      "blurb": "From why a cache exists at all, down to the stampedes and stale reads that take production down at 3am."
+      "tagline": "Making the slow parts of your app feel instant",
+      "blurb": "Start with where a web request actually spends its time, and work up to the stale pages and traffic spikes that take real sites down. No systems background needed."
     },
     "database": {
       "title": "Databases",
@@ -69,36 +69,40 @@
   "concepts": {
     "cache": {
       "why-cache": {
-        "title": "Why cache at all",
-        "summary": "The latency pyramid, at human scale. Once a nanosecond becomes a second, every caching decision you will ever make stops being abstract."
+        "title": "Why your app keeps waiting",
+        "summary": "Where the time in a web request actually goes. Stretch one millisecond into one second and it becomes obvious which waits are worth removing."
       },
       "anatomy": {
-        "title": "Anatomy: hit, miss, capacity",
-        "summary": "The whole loop in one animation — look up, miss, pay the origin, install, and watch the hit ratio climb out of a cold start."
+        "title": "How a cache actually works",
+        "summary": "The whole thing is four steps: look, hit, miss, store. Step through it once and the jargon stops being jargon."
+      },
+      "http-caching": {
+        "title": "The cache you already have",
+        "summary": "Every browser ships one, and Cache-Control and ETag are how you talk to it. Most sites leave it switched off entirely by accident."
       },
       "eviction": {
-        "title": "Eviction: guessing what comes next",
-        "summary": "LRU, LFU, FIFO, CLOCK and a coin flip, all run on the same trace. An eviction policy is a bet about the future made from evidence about the past."
+        "title": "What to drop when it's full",
+        "summary": "LRU, LFU, FIFO and a coin flip, racing on the same traffic. Choosing one is a guess about what you are going to need next."
       },
       "locality": {
-        "title": "Locality is the whole game",
-        "summary": "Why skewed traffic makes caches look brilliant and a single table scan makes them look useless. The pattern matters more than the policy."
+        "title": "Why some caches work and others don't",
+        "summary": "A few very popular pages make a cache look brilliant. One crawler reading everything once makes it look useless. Your traffic decides this, not your cache."
+      },
+      "cdn-edge": {
+        "title": "Getting answers closer to your users",
+        "summary": "A CDN is a cache you rent in somebody else's city. Cache keys, Vary and purging are where it gets interesting — and where it goes wrong."
       },
       "write-policies": {
-        "title": "Writes: through, back, around",
-        "summary": "Where a write lands, when it reaches durable storage, and exactly what you lose when the power goes out mid-flight."
+        "title": "What happens to the cache when you write?",
+        "summary": "Cache-aside, write-through and delete-on-write: three ways to stop a change somebody just saved from showing up ten minutes late."
       },
       "invalidation": {
-        "title": "TTL, staleness, invalidation",
-        "summary": "Every cached value is a claim about the past. TTLs, explicit invalidation and versioned keys are three different ways to decide how wrong you are willing to be."
+        "title": "Stale pages, and how to fix them",
+        "summary": "Every cached value is a claim about the past. TTLs, purging and versioned keys are three different ways to decide how wrong you are willing to be."
       },
       "thundering-herd": {
-        "title": "The thundering herd",
-        "summary": "One popular key expires and a thousand requests all decide to recompute it at once. Then switch on single-flight, early recompute and TTL jitter, and watch the origin survive."
-      },
-      "sharding": {
-        "title": "Sharding & consistent hashing",
-        "summary": "Add one node to a modulo-hashed cluster and you invalidate almost everything. A hash ring turns that catastrophe into a rounding error."
+        "title": "When one expired key floods your API",
+        "summary": "A popular page expires and a thousand visitors all rebuild it at once. Then switch on single-flight, early refresh and a little jitter, and watch it survive."
       }
     }
   },
@@ -140,9 +144,9 @@
       "scheme": "Placement scheme",
       "originLatency": "Origin latency",
       "scale": "Scale",
-      "humanScale": "Human scale (1ns = 1s)",
-      "cacheTier": "Cache lives at",
-      "originTier": "Origin lives at"
+      "humanScale": "Human scale (1ms = 1s)",
+      "cacheTier": "Your cache is at",
+      "originTier": "The slow thing is at"
     },
     "options": {
       "policy": {
@@ -170,13 +174,14 @@
         "ring": "Consistent hash ring"
       },
       "tier": {
-        "l1": "L1 cache",
-        "l2": "L2 cache",
-        "ram": "Main memory",
-        "ssd": "NVMe SSD read",
-        "dc": "Same-datacenter RTT",
-        "hdd": "Disk seek (HDD)",
-        "continent": "Cross-continent RTT"
+        "browser": "Browser's own cache",
+        "memory": "Your server's memory",
+        "redis": "Redis, same region",
+        "db": "One database query",
+        "edge": "CDN edge, user's city",
+        "origin": "Origin, same continent",
+        "overseas": "Origin, overseas",
+        "thirdparty": "A third-party API"
       }
     },
     "metrics": {
@@ -256,27 +261,28 @@
       }
     },
     "cacheLatency": {
-      "title": "The latency pyramid at human scale",
+      "title": "How far the answer has to travel",
       "caption": {
-        "intro": "Seven places a computer can fetch a byte from, on a log scale. Step down the list and watch the bar grow — then watch what happens to the human-scale numbers on the right.",
+        "intro": "Eight places your app can get an answer from, drawn on a log scale. Step down the list and watch the bar grow — then watch the numbers on the right, where one millisecond has been stretched into one whole second.",
+        "compareIntro": "Now the decision that actually matters. Your cache sits on one rung and the thing you are trying not to do sits on another, and the gap between them — {speedup}× here — is the entire value of caching. Nothing else about your cache matters more than this number.",
+        "effective": "At a {percent}% hit ratio, the average request costs what the green bar shows: {saved}% cheaper than going the long way every single time.",
+        "closing": "A hit is {speedup}× cheaper than a miss, which is worth real work. But look at the shape: going from 50% to 95% saves far more than going from 95% to 99%. Chasing the last few points of hit ratio is usually the wrong project.",
+        "sameBand": "Careful — these two rungs are only {speedup}× apart. A cache here costs you memory, complexity and a whole family of stale-data bugs, and buys you almost nothing. Caching pays when there is a real gap to close.",
         "tier": {
-          "l1": "L1 cache: about 1 nanosecond. At our scale, one second — a single heartbeat. Everything below is measured against this.",
-          "l2": "L2 cache: around 4ns, so four seconds. Still on the chip, still effectively free.",
-          "ram": "Main memory: around 100ns, which is nearly two minutes. A hundred times worse than L1 — and this is the memory everyone calls fast.",
-          "ssd": "A random read from an NVMe SSD: around 16µs. Four and a half hours. You have left the chip, and the numbers stop being cute.",
-          "dc": "A round trip to another machine in the same datacenter: around 0.5ms. Nearly six days. The network is not slow because of bandwidth — it is slow because of distance, queues and hops.",
-          "hdd": "A seek on a spinning disk: around 2ms. Over three weeks. This is why databases work so hard to turn random I/O into sequential I/O.",
-          "continent": "A round trip between continents: around 150ms. Nearly five years. No amount of clever engineering beats the speed of light; the only fix is to not make the trip."
-        },
-        "compareIntro": "Now the actual decision. Your cache sits at one tier and your origin at another, and the ratio between them — {speedup}× here — is the entire value of caching. Nothing else about your cache matters more than this number.",
-        "effective": "At a {percent}% hit ratio, the average request costs what the green bar shows: {saved}% cheaper than always going to the origin.",
-        "closing": "A hit is {speedup}× cheaper than a miss, which is worth real engineering. But notice the shape: going from 50% to 95% saves far more than going from 95% to 99%. Chasing the last few points of hit ratio is usually the wrong project.",
-        "sameBand": "Careful. Your cache and your origin are only {speedup}× apart, so caching between them costs memory, complexity and a whole class of staleness bugs while buying almost nothing. Caching pays when it crosses a tier boundary."
+          "browser": "The browser already has it. No network, no server, nothing for you to pay for — this is the only cache that makes your bill smaller instead of bigger. It is also the hardest one to take back once it is wrong.",
+          "memory": "A plain Map inside your running server. Twice as slow as the browser and still basically free — but it dies with the process, and every instance keeps its own separate copy.",
+          "redis": "Redis on the same network. About one millisecond, and this is our anchor: remember this bar as one second and the whole ladder falls into place. Every instance shares it, which is the entire point.",
+          "db": "One indexed database query. Nothing clever, nothing slow — eight seconds at our scale. Nobody calls this slow until a single page makes forty of them.",
+          "edge": "A CDN server in the user's own city. Twenty-five milliseconds, most of it the speed of light, and no code you write will beat it. Getting the answer this close to the user is what a CDN is for.",
+          "origin": "Your own server, same continent, cache missed. A hundred and twenty milliseconds — two minutes at our scale — and this is where the user starts to feel it.",
+          "overseas": "The same server, but the user is across an ocean. Three hundred and fifty milliseconds, and you did nothing wrong: distance is simply expensive. This is the bar a CDN exists to delete.",
+          "thirdparty": "Calling somebody else's API. Almost a full second — a quarter of an hour at our scale — and you control none of it. If you only ever cache one thing, cache this."
+        }
       },
       "axis": {
-        "human": "IF 1 NANOSECOND WERE 1 SECOND",
-        "real": "ACTUAL LATENCY, LOG SCALE",
-        "effective": "EFFECTIVE LATENCY · HIT RATIO {percent}%"
+        "human": "IF 1 MILLISECOND WERE 1 SECOND",
+        "real": "WHAT IT REALLY TAKES, LOG SCALE",
+        "effective": "AVERAGE REQUEST · HIT RATIO {percent}%"
       }
     }
   },

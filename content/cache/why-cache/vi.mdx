@@ -1,126 +1,136 @@
-Ánh sáng đi được khoảng 30 centimet trong một nanosecond.
+Mở một web app bất kỳ, tải một trang, rồi nhìn vào tab Network. Có thứ trả về
+sau hai mili-giây. Có thứ mất nửa giây, và bạn cảm nhận được sự khác biệt mà
+không cần đo đạc gì cả.
 
-Đó không phải một mẩu chuyện vui, đó là ràng buộc mà toàn bộ hệ thống phân cấp bộ
-nhớ được xây quanh. Một tín hiệu không thể băng qua con chip 5cm rồi quay lại
-trong dưới một phần ba nanosecond, bất kể bạn bỏ ra bao nhiêu tiền; và một gói tin
-không thể vượt Đại Tây Dương rồi về trong dưới khoảng 60ms. Mọi tầng caching trong
-mọi máy tính bạn từng dùng đều tồn tại vì con số đó.
+Khoảng cách đó chính là chuyện của caching. Không phải "làm cho nhanh" một cách
+chung chung — mà chỉ là để ý xem phần nào của một request thì chậm, rồi thu xếp
+để khỏi phải làm lại phần đó.
 
-Vấn đề là nanosecond và millisecond đều nghe nhỏ như nhau. Chúng lệch nhau một
-triệu lần, và không ai có trực giác cho khoảng cách đó. Vậy nên hãy sửa trực giác
-trước: **kéo một nanosecond lên thành một giây** rồi đọc lại đúng cái bảng đó.
+Bạn không cần biết gì về phần cứng để đọc trang này. Bạn chỉ cần một ý: **có
+những câu trả lời nằm gần, có những câu trả lời nằm rất xa**, và khoảng cách
+giữa chúng lớn hơn nhiều so với vẻ ngoài.
 
-## Vẫn bảy con số đó, ở thang thời gian người
+## Mili-giây thì không ai cảm nhận nổi
+
+Đây là chỗ khó khi nói về tốc độ trên web. Con số nào cũng tính bằng mili-giây.
+`1ms`, `25ms`, `900ms` — nghe cái nào cũng nhỏ, cái nào cũng nằm gọn trong một ô
+xám bé xíu trong dev tools, và chẳng con số nào gợi lên điều gì cho một con
+người.
+
+Vậy thì ta gian lận một chút. **Kéo một mili-giây thành trọn một giây** rồi đọc
+lại đúng cái danh sách đó.
 
 <Viz id="cacheLatency" />
 
-Bước xuống dần theo danh sách đó là điều hữu ích nhất bạn có thể nhớ về máy tính.
-Không phải các con số chính xác — chúng đổi theo mỗi thế hệ phần cứng — mà là
-*hình dạng*: các bước nhảy không hề nhẹ nhàng. Giữa hai tầng liền kề, bạn thường
-xuyên vượt hai tới ba bậc độ lớn.
+Hãy bước xuống hết cái thang đó một lượt. Con số cụ thể thì xê dịch — database
+của bạn nhanh hơn của tôi, CDN của ai đó hôm nay đang có một ngày tệ — nhưng
+*hình dạng* thì luôn như vậy, và hình dạng mới là bài học.
 
-Hãy đọc lại các con số ở thang người một lần nữa:
+Đọc lại theo thời gian đã kéo dãn:
 
-- L1 cache — **một giây.**
-- RAM chính — **hai phút.** Đây chính là thứ mà từ "nhanh" thường ám chỉ.
-- Một lượt đọc SSD — **nửa ngày.**
-- Một lời gọi tới service trong cùng datacenter — **gần trọn một tuần.**
-- Một vòng round trip sang lục địa khác — **khoảng năm năm.**
+- Trình duyệt đã có sẵn — **một cái chớp mắt.**
+- Redis, trong mạng của bạn — **một giây.**
+- Một câu query database — **tám giây.**
+- Một máy CDN trong thành phố của người dùng — **hai mươi lăm giây.**
+- Server của chính bạn, cách một châu lục — **hai phút.**
+- API của người khác — **mười lăm phút.**
 
-Nếu một lời gọi hàm là một nhịp tim, thì gọi một microservice trong cùng toà nhà
-là một tuần làm việc, còn gọi một service ở Frankfurt từ São Paulo là một khoá đại
-học. Khi bạn viết `await fetch(...)`, bạn không đang làm một việc chậm hơn tính
-toán cục bộ một chút. Bạn đang làm một việc khác *về bản chất*, và cách sửa thật
-sự duy nhất là đừng làm lại nó lần nữa.
+Nếu đọc từ Redis là một giây, thì gọi cái API bên thứ ba kia là mười lăm phút.
+Không ai cố tình nhét một việc vặt dài mười lăm phút vào trong vòng lặp. Nhưng
+trong code thì người ta làm vậy suốt, bởi vì trên màn hình nó chỉ hiện `900ms`.
 
-## Vì sao lại có hệ thống phân cấp này
+<Note>
+Đây là thứ hữu ích nhất trong cả trang này. Mỗi khi bạn sắp thêm `await` vào một
+chỗ nào đó, hãy tự hỏi nó nằm ở nấc nào. Không cần con số chính xác — chỉ cần
+cái nấc. Riêng câu hỏi đó thôi đã bắt được phần lớn những vấn đề hiệu năng mà
+bạn sẽ viết ra trong đời.
+</Note>
 
-Không ai thiết kế thứ này một cách chủ ý. Nó tồn tại vì tốc độ, dung lượng và chi
-phí không thể tối ưu cùng nhau:
+## Vì sao các khoảng cách lại lớn đến thế?
 
-- **Bộ nhớ nhanh thì nhỏ về mặt vật lý.** SRAM (L1 của bạn) tốn sáu transistor cho
-  mỗi bit và phải nằm cách các khối thực thi vài milimet, đúng vì cái giới hạn
-  30cm-mỗi-nanosecond kia. Bạn không thể có hàng gigabyte loại đó.
-- **Bộ nhớ lớn thì ở xa.** DRAM chỉ cần một transistor và một tụ cho mỗi bit, nên
-  nó rẻ và dày đặc — nhưng nó nằm ngoài chip, cần refresh, và mỗi lượt truy cập là
-  một chuyến đi qua bus.
-- **Bộ nhớ bền vững thì ở xa và có phần cơ khí**, hoặc chí ít cũng theo khối.
-- **Bộ nhớ dùng chung thì nằm trên máy khác**, và giờ bạn trả giá cho tốc độ ánh
-  sáng, cộng một network stack, cộng cả hàng đợi của người khác.
+Hai lý do, và cả hai đều nhàm chán một cách dễ chịu.
 
-Nên cả ngành xây một kim tự tháp: bé và tức thời ở trên, mênh mông và chậm ở dưới,
-và mỗi tầng cache cho tầng bên dưới nó. CPU của bạn làm việc đó bằng phần cứng mà
-chẳng hỏi ý bạn. OS làm việc đó bằng page cache. Database làm việc đó bằng buffer
-pool. Bạn chỉ đang thêm một tầng nữa vào một toà nhà đã cao tám tầng.
+**Thứ ở xa thì mất thời gian để với tới.** Một tín hiệu không thể vượt Đại Tây
+Dương rồi quay về nhanh hơn khoảng 60ms, bất kể đó là cáp của ai hay bạn trả bao
+nhiêu tiền. Đó không phải một bài toán kỹ thuật mà ai đó sắp giải xong. Đó chính
+là lý do CDN đặt một bản sao trang của bạn ngay trong thành phố của người dùng,
+thay vì cố làm cho server của bạn nhanh hơn.
 
-## Một quy tắc duy nhất đáng nhớ
+**Thứ phải làm việc thì mất thời gian để làm.** Một câu query phải phân tích SQL
+của bạn, lập kế hoạch, tìm các dòng dữ liệu rồi trả về. Một API bên thứ ba phải
+chạy code của người khác, trên server của người khác, sau hàng đợi của người
+khác. Không phần nào trong đó là miễn phí, và không phần nào rẻ đi chỉ vì bạn
+gọi nó lần thứ hai.
 
-Hãy đặt hai núm chọn tầng trong hình về cùng một giá trị rồi đọc caption cuối. Độ
-tăng tốc sụp xuống, và mô phỏng nói bạn nên dừng lại.
+Cache né được cả hai. Nó giữ câu trả lời ở gần, nên bạn bỏ qua được quãng đường;
+và nó giữ câu trả lời *đã được tính sẵn*, nên bạn bỏ qua được phần việc.
 
-Đó là quy tắc:
+## Một quy tắc đáng nhớ
 
-> **Cache chỉ đáng khi nó vượt qua ranh giới giữa hai tầng.**
+Thử điều này với hình ở trên: chỉnh cả hai núm — "cache của bạn ở" và "thứ chậm
+nằm ở" — về cùng một nấc. Nhìn phần tăng tốc sụp xuống, rồi đọc dòng chú thích
+cuối. Chính cái sim sẽ bảo bạn đừng làm.
 
-Cache một lượt đọc RAM vào trong RAM thì không mua được gì mà tặng bạn thêm một
-con bug dữ liệu cũ. Cache một lời gọi trong cùng datacenter vào bộ nhớ cục bộ thì
-mua được 5.000×, và đáng để bỏ ra công kỹ thuật đáng kể. Cache một lời gọi xuyên
-lục địa vào bất cứ chỗ nào gần hơn thì mua được cả triệu lần — và đó chính là toàn
-bộ mô hình kinh doanh của mọi CDN.
+Quy tắc là vậy:
 
-Trước khi thêm một cache, hãy gọi tên hai cái tầng. Nếu bạn không gọi được tên
-ranh giới đang bị vượt qua, thì bạn không đang xây một cache, bạn đang xây một con
-bug kèm dashboard hit ratio.
+> **Cache chỉ đáng làm khi có một khoảng cách thật để lấp.**
 
-## Bạn đã chạy nhiều cache hơn bạn tưởng
+Cache một câu query database vào trong một database khác thì chẳng được gì, mà
+lại rước thêm một con bug dữ liệu cũ. Cache một lời gọi API chậm vào Redis thì
+được 900×, và đáng để bỏ công thật. Cache nguyên một trang ở CDN gần người dùng
+có thể biến hai giây tải trang thành gần như tức thì — và đó gần như là toàn bộ
+mô hình kinh doanh của mọi công ty CDN.
 
-Một request HTTP không cache tới một web app điển hình sẽ đi qua, đại khái theo thứ
+Nên trước khi thêm một cache, hãy gọi tên hai thứ: bạn cache *vào đâu*, và bạn
+đang né *cái gì*. Nếu không chỉ ra được khoảng cách giữa chúng, thì bạn không
+đang làm một cái cache. Bạn đang làm một con bug có kèm dashboard.
+
+## Bạn đã có nhiều cache hơn số bạn tự viết
+
+Một request bình thường tới một web app bình thường đi qua, đại khái theo thứ
 tự:
 
-1. HTTP cache của browser, và cả DNS cache của nó
-2. một node edge của CDN
-3. việc tái dùng kết nối ở load balancer (né được một TLS handshake là né được một
-   vòng round trip)
-4. memoisation trong process ứng dụng của bạn
-5. Redis hoặc Memcached
-6. query plan cache của database
-7. buffer pool của database
-8. page cache của OS
-9. cache riêng của disk controller
-10. và xuyên suốt, ba tầng cache của CPU
+1. HTTP cache của chính trình duyệt — và trước đó là DNS cache
+2. một máy CDN edge, nếu bạn có dùng
+3. cache của chính framework (Next.js có vài loại; Rails và Django cũng vậy)
+4. bất cứ thứ gì code của bạn ghi nhớ trong bộ nhớ suốt request này
+5. Redis hoặc Memcached, nếu bạn có thêm vào
+6. các cache nội bộ của database
 
-Mười tầng, phần lớn không do bạn viết và bạn cũng không thấy được. Điều này quan
-trọng khi debug: khi thứ gì đó nhanh một cách khó hiểu, một trong số đó vừa hit;
-khi thứ gì đó chậm một cách khó hiểu, một trong số đó vừa miss; và khi thứ gì đó
-*sai* một cách khó hiểu, một trong số đó đang trả cho bạn một giá trị từ quá khứ.
+Sáu lớp, mà phần lớn bạn không viết và cũng không nhìn thấy. Điều đó quan trọng
+cho việc gỡ lỗi hơn là cho tốc độ:
+
+- khi có thứ gì đó nhanh **khó hiểu**, một trong số chúng đã trúng
+- khi có thứ gì đó chậm **khó hiểu**, một trong số chúng đã trượt
+- khi có thứ gì đó **sai** khó hiểu, một trong số chúng đang vui vẻ đưa cho bạn
+  câu trả lời của mười phút trước
+
+Trường hợp thứ ba là cái sẽ ngốn của bạn cả một buổi chiều. Nhận ra nó sớm thì
+tốt hơn.
 
 ## Cache tốn những gì
 
-Nó không miễn phí, và cái giá chủ yếu không phải bộ nhớ.
+Caching không miễn phí, và cái giá thật ra không nằm ở bộ nhớ.
 
-- **Dữ liệu cũ.** Giờ bạn có hai bản của sự thật, và chúng sẽ không khớp nhau.
-  Việc quyết định mức không khớp nào là chấp nhận được là một quyết định sản phẩm,
-  nhưng nó thường bị đẩy cho người viết cache, một cách tình cờ.
-- **Một failure mode mới.** Cache có thể sập, đầy, chậm, hoặc — tệ nhất — *rỗng*,
-  đúng vào lúc bạn cần nó nhất. Một cache lạnh dưới tải cao điểm là cách rất phổ
-  biến để mất một service.
-- **Bề mặt debug.** "Trên máy tôi thì chạy" và "mười phút trước còn chạy" thì
-  thường đều là do cache.
-- **Một bộ nhân tải.** Như trang thundering herd cho thấy, cache có thể biến
-  traffic đều đặn thành một cú spike đồng bộ. Nó phải được thiết kế để không làm
-  vậy.
+- **Dữ liệu cũ.** Giờ bạn có hai bản của sự thật, và chúng *sẽ* mâu thuẫn nhau.
+  Lệch tới mức nào thì chấp nhận được là một câu hỏi sản phẩm, và nó thường được
+  trả lời một cách tình cờ, bởi người viết cái cache.
+- **Thêm một thứ nữa có thể hỏng.** Cache có thể chết, có thể đầy, có thể chậm,
+  hoặc — tệ nhất — trống rỗng đúng lúc bạn cần nó nhất.
+- **Gỡ lỗi khó hơn.** "Máy tôi chạy ngon mà" và "mười phút trước còn được" rất
+  thường xuyên là một cái cache.
+- **Một cú dồn đang chờ sẵn.** Cache có thể lặng lẽ biến traffic đều đặn thành
+  một cú bùng nổ đồng loạt. Đó là nội dung trang thundering herd, và nên đọc
+  trước khi nó xảy ra với bạn chứ đừng đọc sau.
 
-Không điều nào ở trên là lý lẽ chống lại caching. Đó là lý lẽ cho việc caching một
-cách *có ý thức*: biết mình đang vượt ranh giới nào, biết "cũ" nghĩa là gì với dữ
-liệu này, và biết điều gì xảy ra vào đúng lúc cache trống rỗng.
+Không điều nào ở trên là lý do để không cache. Chúng là lý do để cache *một cách
+có chủ đích*: biết mình đang lấp khoảng cách nào, biết "cũ" nghĩa là gì với đúng
+loại dữ liệu này, và biết chuyện gì xảy ra ngay khoảnh khắc cache còn trống.
 
-## Cần nhớ
+## Rút ra được gì
 
-- Khoảng cách chính là latency, và hằng số là 30cm mỗi nanosecond.
-- Hai tầng lưu trữ liền kề lệch nhau 10× tới 1000×. Hãy học lấy hình dạng, đừng
-  học từng con số.
-- Khi suy nghĩ, hãy quy về thang thời gian người: RAM là hai phút, một chặng mạng
-  là một tuần.
-- Hoặc cache vượt ranh giới tầng, hoặc đừng cache.
-- Bạn đã có mười tầng caching rồi. Cái của bạn là tầng thứ mười một, và là tầng duy
-  nhất mà tính đúng đắn là vấn đề của bạn.
+- Kéo mili-giây thành giây, code chậm sẽ nghe đúng mức tệ của nó.
+- Các nấc cách nhau 10× tới 100×. Nhớ hình dạng, quên con số đi.
+- Cache khi có khoảng cách thật, không thì đừng cache.
+- Bạn đã có sẵn khoảng sáu lớp cache. Cái của bạn là lớp thứ bảy, và là lớp duy
+  nhất mà tính đúng đắn của nó là việc của bạn.
