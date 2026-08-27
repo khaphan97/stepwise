@@ -39,7 +39,6 @@ export function CacheStampedeViz({ frame, player }: RendererProps<StampedeState>
 
   const greens = s.servedThisTick;
   const reds = s.startedThisTick;
-  const ambers = Math.max(0, s.arrivals - greens - reds);
 
   const remaining = s.cached ? Math.max(0, s.cached.expiresAt - s.tick) : 0;
   const ttlFrac = Math.min(1, remaining / Math.max(1, s.ttl));
