@@ -107,3 +107,5 @@ Caching: 4 of 8 concepts published — `why-cache`, `anatomy`, `eviction`,
 deliberately not linked. Database, DSA and security are outlined in `DESIGN.md`.
 
 See `DESIGN.md` for the design decisions and the full curriculum.
+
+<!-- pipeline check: remove with the branch -->
