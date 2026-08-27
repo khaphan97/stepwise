@@ -7,6 +7,17 @@ import { Header } from "@/components/site/Header";
 import { routing } from "@/i18n/routing";
 import "../globals.css";
 
+/**
+ * Absolute base for OG tags and canonical URLs. Vercel injects
+ * VERCEL_PROJECT_PRODUCTION_URL on every build, so this follows the project to
+ * a custom domain without a code change; NEXT_PUBLIC_SITE_URL overrides it.
+ */
+const siteUrl =
+  process.env.NEXT_PUBLIC_SITE_URL ??
+  (process.env.VERCEL_PROJECT_PRODUCTION_URL
+    ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+    : "http://localhost:3000");
+
 export function generateStaticParams() {
   return routing.locales.map((locale) => ({ locale }));
 }
@@ -25,7 +36,7 @@ export async function generateMetadata({
       template: `%s · ${t("name")}`,
     },
     description: t("description"),
-    metadataBase: new URL("https://stepwise.local"),
+    metadataBase: new URL(siteUrl),
     alternates: {
       languages: Object.fromEntries(
         routing.locales.map((l) => [l, `/${l}`]),

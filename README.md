@@ -1,5 +1,7 @@
 # stepwise
 
+**Live: <https://stepwise-tau.vercel.app>**
+
 Animated, step-through explanations of hard technical concepts. Caching first,
 then databases, algorithms and security. Bilingual English / Vietnamese.
 
@@ -88,8 +90,14 @@ to production, every pull request gets its own preview URL, and both build on
 Vercel rather than in Actions. Nothing here needs a token in GitHub secrets.
 
 The two run in parallel, so a preview will build even when CI is red — the gate
-is branch protection on `main`, not the deploy step. `engines.node` pins the
-runtime so local, Actions and Vercel all build on the same major.
+is branch protection on `main`, which requires the CI check before a merge.
+Admins are exempt, so a direct push to `main` still works. `engines.node` pins
+the runtime so local, Actions and Vercel all build on the same major (Vercel's
+project default was 24.x; `engines` overrides it).
+
+`metadataBase` is derived from `VERCEL_PROJECT_PRODUCTION_URL`, so OG and
+canonical URLs follow the site to a custom domain with no code change. Set
+`NEXT_PUBLIC_SITE_URL` to override.
 
 ## Status
 
