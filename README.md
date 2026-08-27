@@ -75,6 +75,22 @@ would show you a different past than the one you just watched.
 - **Every animated value needs an explicit `initial`.** Motion animating from
   `undefined` is a console warning and a wrong first paint.
 
+## CI and deploys
+
+Two systems watch the repo and they do not overlap.
+
+**GitHub Actions** (`.github/workflows/ci.yml`) runs `lint`, `typecheck`, `test`
+and `build` on every push to `main` and every pull request. It is the status
+check; it does not deploy anything.
+
+**Vercel** owns deployment through its GitHub integration. A push to `main` goes
+to production, every pull request gets its own preview URL, and both build on
+Vercel rather than in Actions. Nothing here needs a token in GitHub secrets.
+
+The two run in parallel, so a preview will build even when CI is red — the gate
+is branch protection on `main`, not the deploy step. `engines.node` pins the
+runtime so local, Actions and Vercel all build on the same major.
+
 ## Status
 
 Caching: 4 of 8 concepts published — `why-cache`, `anatomy`, `eviction`,
