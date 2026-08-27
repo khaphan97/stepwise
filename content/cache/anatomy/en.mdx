@@ -1,0 +1,116 @@
+A cache is a bet.
+
+The bet is that something you were just asked for, you are about to be asked
+for again — and that keeping a copy somewhere fast is cheaper than fetching the
+original twice. Everything else about caching is bookkeeping around that one
+wager.
+
+That makes a cache the only component in your system that is *deliberately* out
+of date, deliberately incomplete, and deliberately allowed to lie about how much
+data it holds. Which is exactly why it repays being understood precisely rather
+than approximately.
+
+## The whole loop, once
+
+Every cache in the world — a CPU's L1, your CDN, a `Map` in a request handler,
+Redis — runs the same four-step loop. Step through it below. The code on the
+right is a working LRU cache, and the highlighted line is the one that produced
+the frame you are looking at.
+
+<Viz id="cacheEviction" lock={{ policy: "lru" }} hide={["policy"]} />
+
+Four things happen, and only four:
+
+1. **Look up.** Cheap. A hash probe, a few nanoseconds.
+2. **Hit** — the value is there. Return it. Done.
+3. **Miss** — it is not. Now somebody has to go and ask the *origin*: the
+   database, the disk, the upstream service, the function you were trying not to
+   call. This is the expensive step, and avoiding it is the cache's entire
+   reason to exist.
+4. **Install** the fetched value, evicting something if there is no room.
+
+Watch the first several requests. Nearly all of them miss, because the cache
+starts empty. That period has a name — the **cold start** — and it is the reason
+a freshly deployed service can fall over under traffic it handled comfortably
+five minutes earlier. The cache was not the thing you deployed; the *warm* cache
+was, and you threw it away.
+
+## Three numbers describe any cache
+
+**Capacity** is how much it can hold. In this figure it is a count of slots
+because that is easy to draw, but almost no real cache works that way. Redis
+bounds *bytes* (`maxmemory`). A CPU cache bounds bytes in fixed-size lines. Your
+in-process `Map` bounds nothing at all, which is how a cache becomes a memory
+leak with a friendly name.
+
+**Hit ratio** is the fraction of lookups that were hits. It climbs out of the
+cold start and then flattens onto a plateau set by the access pattern — and that
+plateau is a property of your *traffic*, not of your cache. Turn the capacity
+knob up and the plateau rises, but with sharply diminishing returns.
+
+**Miss cost** is what a miss actually costs you: the round trip to the origin,
+plus the risk that many misses arrive at once. Nobody puts this on a dashboard,
+and it is the number that decides whether the cache was worth adding.
+
+<Note>
+A cache does not make anything faster. It makes *repetition* cheaper. If every
+request in your workload asks for a different key, a cache will make the system
+strictly slower — you have added a lookup, a copy, and a memory bill to every
+request, and bought nothing.
+</Note>
+
+## A miss costs more than no cache at all
+
+This is the part people skip, and it matters for every sizing decision you will
+ever make.
+
+Let `h` be the hit ratio, `Tc` the cache lookup time, and `To` the origin time.
+Average latency is:
+
+```
+T = h·Tc  +  (1 − h)·(Tc + To)
+  = Tc + (1 − h)·To
+```
+
+Read the second line carefully. **You pay `Tc` on every single request**,
+including the ones that miss. A miss does not skip the cache; it pays for the
+cache *and then* pays the origin. The cache is only a win when `(1 − h)·To`
+falls by more than `Tc` rises.
+
+With an in-process hash map, `Tc` is ~100ns and `To` is ~1ms, so this is a
+rounding error and any hit ratio above roughly zero pays for itself. With a
+*network* cache, `Tc` might be 0.4ms against an origin of 2ms — and now a 20%
+hit ratio makes your p50 *worse*. That is a real failure mode, it looks like
+"we added Redis and it got slower", and the formula above predicts it exactly.
+
+<Note kind="gotcha">
+Hit ratio is not the objective. Two caches with an identical 90% hit ratio are
+not equally good if one of them is missing on the ten keys that cost 200ms each.
+Weight your misses by what they cost. A cache that hits 70% of the time but
+absorbs every expensive query beats a cache that hits 95% of the time on things
+that were cheap anyway.
+</Note>
+
+## Capacity is a decision about your tail
+
+Set the capacity knob to its minimum and step through. The cache spends its
+whole life thrashing: install, evict, install the same key again. Raise it and
+the hot keys survive between uses, so the hit ratio climbs.
+
+Notice what the curve does, though. Going from 2 slots to 4 helps enormously.
+Going from 6 to 8 barely registers. Real traffic is skewed — a small set of keys
+attracts most of the requests — so once your capacity covers the hot set, more
+memory buys you only the long tail, one increasingly unpopular key at a time.
+
+That shape is why "just give it more memory" stops working, and it is the
+subject of the locality page. The other question — *which* item to throw out
+when the cache is full — turns out to be a genuinely deep problem, and it is
+next.
+
+## What to take away
+
+- A cache is a bet on repetition. No repetition, no cache.
+- Every request pays the lookup. Only hits get paid back.
+- Cold starts are real outages, not a warmup curiosity.
+- Bound your cache in bytes, not entries, or you have built a leak.
+- Optimize the cost of your misses, not the count of your hits.

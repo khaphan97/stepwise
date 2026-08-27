@@ -1,0 +1,292 @@
+{
+  "site": {
+    "name": "stepwise",
+    "tagline": "Những phần khó, được mô phỏng",
+    "description": "Cache, database, thuật toán và security — giải thích bằng animation bạn tự bước từng bước, kèm đoạn code tự sáng lên đúng dòng đang chạy."
+  },
+  "nav": {
+    "home": "Trang chủ",
+    "topics": "Chủ đề",
+    "language": "Ngôn ngữ",
+    "skipToContent": "Tới nội dung chính",
+    "onThisPage": "Trong trang này",
+    "prev": "Trước",
+    "next": "Tiếp"
+  },
+  "home": {
+    "eyebrow": "Giải thích kỹ thuật bằng tương tác",
+    "headline": "Những phần khó, được mô phỏng.",
+    "sub": "Mỗi khái niệm ở đây là một cái máy bạn có thể dừng, tua lại và chọc thử. Đổi tham số, xem điều kiện bất biến bị phá vỡ, rồi đọc đúng dòng code đã gây ra chuyện đó.",
+    "startWith": "Bắt đầu với caching",
+    "topicsHeading": "Chủ đề",
+    "howHeading": "Các trang này hoạt động thế nào",
+    "how": {
+      "step": {
+        "title": "Không có gì chạy vụt qua bạn",
+        "body": "Mỗi animation là một state machine. Bước từng sự kiện một, hoặc tua ngược về đúng lúc mọi thứ đổ vỡ — trạng thái được tính lại thật, không phải diễn."
+      },
+      "code": {
+        "title": "Code tự sáng đúng dòng",
+        "body": "Cạnh mỗi animation là một implementation thật. Dòng code tạo ra bước hiện tại sẽ sáng lên, để hình vẽ và code không còn sống ở hai thế giới khác nhau."
+      },
+      "knobs": {
+        "title": "Cố tình làm nó hỏng",
+        "body": "Thu nhỏ cache, làm lệch traffic, rút phích điện. Mọi bài học thú vị đều nằm ở phía bên kia của một tham số mà người ta dặn bạn đừng chạm vào."
+      }
+    }
+  },
+  "levels": {
+    "basic": "Nền tảng",
+    "core": "Cốt lõi",
+    "advanced": "Nâng cao"
+  },
+  "topicStatus": {
+    "live": "Đã có",
+    "soon": "Đang làm"
+  },
+  "topics": {
+    "cache": {
+      "title": "Caching",
+      "tagline": "Đổi bộ nhớ lấy thời gian, và đổi tính đúng đắn lấy cả hai",
+      "blurb": "Từ chuyện vì sao cần cache, xuống tới những cơn thundering herd và stale read làm sập production lúc 3 giờ sáng."
+    },
+    "database": {
+      "title": "Database",
+      "tagline": "B-tree, LSM tree, MVCC và những nghịch lý ở giữa",
+      "blurb": "Một dòng dữ liệu được ghi, được tìm, được replicate ra sao — và đôi khi bị hai transaction đọc với hai phiên bản sự thật khác nhau."
+    },
+    "dsa": {
+      "title": "Cấu trúc dữ liệu & thuật toán",
+      "tagline": "Những bài kinh điển, dưới dạng state machine",
+      "blurb": "Không phải thêm một bảng Big-O nữa — mà là biên tìm kiếm đang lan ra, một lần phân hoạch đang diễn ra, một bảng DP đang được điền dần."
+    },
+    "security": {
+      "title": "Security",
+      "tagline": "Kẻ tấn công bên trái, người phòng thủ bên phải",
+      "blurb": "TLS handshake, luồng token, và các đòn injection diễn ra thành animation mà bạn được đóng cả hai vai."
+    }
+  },
+  "concepts": {
+    "cache": {
+      "why-cache": {
+        "title": "Vì sao phải cache",
+        "summary": "Kim tự tháp latency, quy về thang thời gian của con người. Khi một nanosecond trở thành một giây, mọi quyết định về cache đều thôi trừu tượng."
+      },
+      "anatomy": {
+        "title": "Giải phẫu: hit, miss, capacity",
+        "summary": "Toàn bộ vòng lặp trong một animation — tra cứu, miss, trả giá cho origin, nạp vào, và xem hit ratio bò lên từ trạng thái cold start."
+      },
+      "eviction": {
+        "title": "Eviction: đoán xem cái gì sẽ được cần",
+        "summary": "LRU, LFU, FIFO, CLOCK và một cú tung xu, chạy trên cùng một trace. Chính sách eviction là một vụ cá cược về tương lai dựa trên bằng chứng của quá khứ."
+      },
+      "locality": {
+        "title": "Locality quyết định tất cả",
+        "summary": "Vì sao traffic lệch làm cache trông thiên tài, còn một cú full scan làm nó trông vô dụng. Pattern truy cập quan trọng hơn cả policy."
+      },
+      "write-policies": {
+        "title": "Ghi: through, back, around",
+        "summary": "Một lệnh ghi rơi vào đâu, khi nào nó thật sự bền vững, và bạn mất chính xác những gì nếu mất điện giữa đường."
+      },
+      "invalidation": {
+        "title": "TTL, dữ liệu cũ và invalidation",
+        "summary": "Mỗi giá trị trong cache là một lời khẳng định về quá khứ. TTL, invalidation tường minh và key có version là ba cách khác nhau để chọn xem bạn chịu sai tới mức nào."
+      },
+      "thundering-herd": {
+        "title": "Thundering herd",
+        "summary": "Một key rất hot hết hạn, và một nghìn request đồng loạt quyết định tính lại nó. Rồi bật single-flight, early recompute và TTL jitter lên, xem origin sống sót."
+      },
+      "sharding": {
+        "title": "Sharding & consistent hashing",
+        "summary": "Thêm một node vào cluster chia theo modulo là bạn làm mất hiệu lực gần như toàn bộ cache. Hash ring biến thảm hoạ đó thành một sai số làm tròn."
+      }
+    }
+  },
+  "viz": {
+    "transport": {
+      "play": "Chạy",
+      "pause": "Tạm dừng",
+      "prev": "Bước trước",
+      "next": "Bước sau",
+      "restart": "Chạy lại",
+      "speed": "Tốc độ",
+      "step": "bước {i} / {n}",
+      "timeline": "Dòng thời gian",
+      "reducedMotion": "Hệ thống của bạn đang yêu cầu giảm hiệu ứng, nên phần này bắt đầu ở trạng thái dừng. Bước tay vẫn hoạt động y như vậy."
+    },
+    "panel": {
+      "code": "Cách cài đặt",
+      "controls": "Tham số",
+      "metrics": "Số đo",
+      "reset": "Đặt lại tham số",
+      "showCode": "Hiện code",
+      "hideCode": "Ẩn code"
+    },
+    "params": {
+      "policy": "Chính sách eviction",
+      "capacity": "Dung lượng",
+      "pattern": "Pattern truy cập",
+      "requests": "Số request",
+      "seed": "Seed",
+      "concurrency": "Số reader đồng thời",
+      "ttl": "TTL",
+      "jitter": "Nhiễu TTL",
+      "singleFlight": "Single-flight",
+      "earlyRecompute": "Tính lại sớm",
+      "writePolicy": "Chính sách ghi",
+      "nodes": "Số node",
+      "vnodes": "Virtual node mỗi node",
+      "keys": "Số key",
+      "scheme": "Cách phân bổ",
+      "originLatency": "Latency của origin",
+      "scale": "Thang đo",
+      "humanScale": "Thang người (1ns = 1s)",
+      "cacheTier": "Cache nằm ở",
+      "originTier": "Origin nằm ở"
+    },
+    "options": {
+      "policy": {
+        "lru": "LRU · ít dùng gần đây nhất",
+        "lfu": "LFU · ít được dùng nhất",
+        "fifo": "FIFO · vào trước, ra trước",
+        "clock": "CLOCK · cho thêm một cơ hội",
+        "random": "RANDOM · tung xu"
+      },
+      "pattern": {
+        "zipf": "Zipf · vài key cực hot",
+        "hotset": "Hot set · 80/20",
+        "uniform": "Đều · không thiên vị key nào",
+        "sequential": "Tuần tự · mỗi key một lần",
+        "loop": "Vòng lặp · chu kỳ lớn hơn cache đúng một key",
+        "scan": "Traffic hot, rồi một cú full scan"
+      },
+      "writePolicy": {
+        "through": "Write-through",
+        "back": "Write-back",
+        "around": "Write-around"
+      },
+      "scheme": {
+        "modulo": "hash % N",
+        "ring": "Consistent hash ring"
+      },
+      "tier": {
+        "l1": "L1 cache",
+        "l2": "L2 cache",
+        "ram": "RAM chính",
+        "ssd": "Đọc NVMe SSD",
+        "dc": "RTT cùng datacenter",
+        "hdd": "Seek trên đĩa cơ",
+        "continent": "RTT xuyên lục địa"
+      }
+    },
+    "metrics": {
+      "hitRatio": "hit ratio",
+      "hits": "hit",
+      "misses": "miss",
+      "evictions": "lần eviction",
+      "originCalls": "lượt gọi origin",
+      "originLoad": "tải trên origin",
+      "staleReads": "lần đọc dữ liệu cũ",
+      "dirtySlots": "dirty",
+      "lost": "mất khi sập",
+      "remapped": "key phải chuyển chỗ",
+      "p99": "p99",
+      "waiting": "đang chờ",
+      "served": "đã phục vụ",
+      "originPeak": "đỉnh đồng thời",
+      "speedup": "hit so với miss",
+      "cacheHit": "khi hit",
+      "cacheMiss": "khi miss"
+    },
+    "labels": {
+      "cache": "CACHE",
+      "origin": "ORIGIN",
+      "client": "CLIENT",
+      "empty": "trống",
+      "upcoming": "Luồng request",
+      "recent": "Kết quả gần đây",
+      "hand": "kim",
+      "slot": "slot",
+      "key": "key",
+      "hit": "HIT",
+      "miss": "MISS",
+      "freq": "tần suất",
+      "refBit": "ref",
+      "waiting": "đang chờ"
+    },
+    "cacheEviction": {
+      "title": "Chính sách eviction trên một trace thật",
+      "caption": {
+        "start": "Một cache {policy} rỗng với {capacity} slot. Chưa có gì được cache, nên những request đầu tiên đều phải trả giá đầy đủ.",
+        "arrive": "Một request cho key {key} tới. Tra cứu xem có không.",
+        "hit": {
+          "lru": "HIT ở {key}. LRU đẩy nó về đầu mới nhất — nó vừa chứng minh là vẫn còn được cần.",
+          "lfu": "HIT ở {key}. Bộ đếm của nó tăng lên {freq}. LFU tin vào tổng số lần dùng cả đời, không tin vào độ gần đây.",
+          "clock": "HIT ở {key}. CLOCK chỉ ghi một bit tham chiếu và không sắp xếp lại gì cả — đó là lý do kernel thật dùng được nó."
+        },
+        "hitNoop": "HIT ở {key}, và không có gì được ghi lại. Policy này sẽ không nhớ rằng {key} từng có ích.",
+        "miss": "MISS ở {key}. Giờ phải có ai đi hỏi origin — chính vòng round trip đó là toàn bộ chi phí mà cache tồn tại để né.",
+        "evict": {
+          "lru": "Đầy rồi. {key} là thứ lâu nhất không ai chạm tới ({age} request), nên LRU đẩy nó ra để nhường chỗ cho {incoming}.",
+          "lfu": "Đầy rồi. {key} chỉ được cần {freq} lần, ít hơn mọi thứ đang nằm trong cache, nên LFU bỏ nó để lấy {incoming}.",
+          "fifo": "Đầy rồi. {key} vào trước nên ra trước. FIFO không hề biết {key} có đang là key hot nhất trong cache hay không.",
+          "random": "Đầy rồi. {key} thua một cú tung xu. Không metadata, không lock, không thứ tự — và khó vượt hơn bạn tưởng.",
+          "clock": "Đầy rồi. Kim dừng ở {key} với bit tham chiếu đã bằng 0: không được dùng kể từ lần quét trước, nên nó đi."
+        },
+        "clockSweep": "Slot {slot} đang giữ {key} với bit bằng 1. Kim xoá bit về 0 rồi đi tiếp — một cơ hội thứ hai, đã tiêu.",
+        "insert": "{key} trở về từ origin và được nạp vào slot {slot}.",
+        "done": "{hits} hit, {misses} miss — hit ratio {ratio}%. Đổi pattern truy cập là thứ tự xếp hạng của các policy này cũng đổi theo."
+      }
+    },
+    "cacheStampede": {
+      "title": "Một key hot hết hạn khi đang có tải",
+      "caption": {
+        "hitAll": "Cả {readers} reader đều được phục vụ từ cache. Còn {remaining} tick TTL. Traffic hoàn toàn đều — hãy nhớ điều đó.",
+        "herd": "TTL hết, và cả {readers} reader cùng miss trong một tick. Mỗi reader tự khởi động một lượt tính lại riêng: {inFlight} lời gọi đang bay, mỗi lời gọi mất {latency} tick.",
+        "electOne": "Hết hạn. Một reader giành được quyền tính lại; số còn lại nằm chờ trên cùng một promise trong {latency} tick.",
+        "joined": "Thêm {readers} reader tới và thấy đã có một lượt tính lại đang chạy, nên chúng chờ thay vì làm trùng. {waiting} reader đang chờ, vẫn chỉ một lời gọi tới origin.",
+        "landed": "Lượt tính lại đã xong. {waiters} reader đang chờ đều được trả lời từ đúng một kết quả, và key còn dùng được thêm {ttl} tick.",
+        "refreshLanded": "Lượt refresh nền đã xong và âm thầm thay giá trị. Không ai phải chờ, không ai miss, và key còn dùng được thêm {ttl} tick.",
+        "earlyRefresh": "Chỉ còn {remaining} tick TTL, nên một trong {readers} reader tình nguyện đi refresh ở nền. Nó vẫn được trả giá trị hiện tại ngay lập tức.",
+        "done": "Tổng {originCalls} lượt gọi origin, cao điểm {peak} lượt cùng lúc, để phục vụ {served} lần đọc của đúng một key."
+      },
+      "axis": {
+        "load": "LƯỢT GỌI ORIGIN MỖI TICK · CAO NHẤT {peak}",
+        "inFlight": "ĐANG BAY"
+      }
+    },
+    "cacheLatency": {
+      "title": "Kim tự tháp latency ở thang thời gian người",
+      "caption": {
+        "intro": "Bảy chỗ mà máy tính có thể đi lấy một byte, vẽ trên thang log. Hãy bước xuống dần và xem cột dài ra — rồi xem chuyện gì xảy ra với các con số ở thang người bên phải.",
+        "tier": {
+          "l1": "L1 cache: khoảng 1 nanosecond. Ở thang của ta, một giây — đúng một nhịp tim. Mọi thứ phía dưới đều đo so với mốc này.",
+          "l2": "L2 cache: khoảng 4ns, tức bốn giây. Vẫn nằm trong chip, vẫn coi như miễn phí.",
+          "ram": "RAM chính: khoảng 100ns, tức gần hai phút. Tệ hơn L1 một trăm lần — và đây chính là thứ bộ nhớ mà ai cũng gọi là nhanh.",
+          "ssd": "Một lượt đọc ngẫu nhiên trên NVMe SSD: khoảng 16µs. Bốn tiếng rưỡi. Bạn vừa ra khỏi con chip, và các con số thôi dễ thương.",
+          "dc": "Một vòng round trip tới máy khác trong cùng datacenter: khoảng 0.5ms. Gần sáu ngày. Mạng chậm không phải vì bandwidth — nó chậm vì khoảng cách, vì hàng đợi và vì số chặng.",
+          "hdd": "Một lần seek trên đĩa cơ: khoảng 2ms. Hơn ba tuần. Đây là lý do các database phải vất vả biến I/O ngẫu nhiên thành I/O tuần tự.",
+          "continent": "Một vòng round trip giữa hai lục địa: khoảng 150ms. Gần năm năm. Không có kỹ thuật khéo nào thắng được tốc độ ánh sáng; cách duy nhất là đừng đi chuyến đó."
+        },
+        "compareIntro": "Giờ mới tới quyết định thật. Cache của bạn nằm ở một tầng, origin nằm ở tầng khác, và tỉ số giữa chúng — ở đây là {speedup}× — chính là toàn bộ giá trị của việc caching. Không có thông số nào khác của cache quan trọng hơn con số này.",
+        "effective": "Với hit ratio {percent}%, một request trung bình tốn đúng như cột xanh phía dưới: rẻ hơn {saved}% so với việc lần nào cũng đi tới origin.",
+        "closing": "Một lần hit rẻ hơn một lần miss {speedup}×, và điều đó đáng để bỏ công kỹ thuật ra làm. Nhưng hãy để ý hình dạng: đi từ 50% lên 95% tiết kiệm nhiều hơn hẳn so với đi từ 95% lên 99%. Đuổi theo vài điểm hit ratio cuối cùng thường là chọn sai việc.",
+        "sameBand": "Cẩn thận. Cache và origin của bạn chỉ cách nhau {speedup}×, nên caching giữa hai chỗ đó tốn bộ nhớ, tốn độ phức tạp và tặng thêm cả một lớp bug dữ liệu cũ, mà gần như không mua được gì. Caching chỉ đáng khi nó bước qua ranh giới giữa các tầng."
+      },
+      "axis": {
+        "human": "NẾU 1 NANOSECOND LÀ 1 GIÂY",
+        "real": "LATENCY THẬT, THANG LOG",
+        "effective": "LATENCY HIỆU DỤNG · HIT RATIO {percent}%"
+      }
+    }
+  },
+  "footer": {
+    "builtWith": "Xây bằng Next.js. Không tracker, không tài khoản.",
+    "source": "Mã nguồn"
+  },
+  "notFound": {
+    "title": "Không có gì ở đây",
+    "body": "Khái niệm đó chưa tồn tại.",
+    "back": "Về danh sách chủ đề"
+  }
+}

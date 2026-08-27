@@ -1,0 +1,292 @@
+{
+  "site": {
+    "name": "stepwise",
+    "tagline": "The hard parts, animated",
+    "description": "Caching, databases, algorithms and security — explained as animations you can step through, with the code highlighting itself as it runs."
+  },
+  "nav": {
+    "home": "Home",
+    "topics": "Topics",
+    "language": "Language",
+    "skipToContent": "Skip to content",
+    "onThisPage": "On this page",
+    "prev": "Previous",
+    "next": "Next"
+  },
+  "home": {
+    "eyebrow": "Interactive engineering explainers",
+    "headline": "The hard parts, animated.",
+    "sub": "Every concept here is a machine you can stop, rewind and poke. Change the parameters, watch the invariant break, and read the line of code that did it.",
+    "startWith": "Start with caching",
+    "topicsHeading": "Topics",
+    "howHeading": "How these pages work",
+    "how": {
+      "step": {
+        "title": "Nothing autoplays past you",
+        "body": "Every animation is a state machine. Step forward one event at a time, or scrub back to the moment it went wrong — the state is recomputed, never faked."
+      },
+      "code": {
+        "title": "The code highlights itself",
+        "body": "Beside each animation is a real implementation. The line that produced the current step lights up, so the picture and the code never live in separate worlds."
+      },
+      "knobs": {
+        "title": "Break it on purpose",
+        "body": "Shrink the cache, skew the traffic, pull the power cord. The interesting lessons are all on the other side of a parameter you were told not to touch."
+      }
+    }
+  },
+  "levels": {
+    "basic": "Foundations",
+    "core": "Core",
+    "advanced": "Advanced"
+  },
+  "topicStatus": {
+    "live": "Available",
+    "soon": "In progress"
+  },
+  "topics": {
+    "cache": {
+      "title": "Caching",
+      "tagline": "Trading memory for time, and correctness for both",
+      "blurb": "From why a cache exists at all, down to the stampedes and stale reads that take production down at 3am."
+    },
+    "database": {
+      "title": "Databases",
+      "tagline": "B-trees, LSM trees, MVCC and the anomalies between",
+      "blurb": "How a row gets written, found, replicated, and occasionally read by two transactions that disagree about reality."
+    },
+    "dsa": {
+      "title": "Data structures & algorithms",
+      "tagline": "The classics, as state machines",
+      "blurb": "Not another list of Big-O tables — the frontier of a search expanding, a partition being made, a DP table filling in."
+    },
+    "security": {
+      "title": "Security",
+      "tagline": "Attacker on the left, defender on the right",
+      "blurb": "TLS handshakes, token flows, and injection attacks played out as animations where you get to be both sides."
+    }
+  },
+  "concepts": {
+    "cache": {
+      "why-cache": {
+        "title": "Why cache at all",
+        "summary": "The latency pyramid, at human scale. Once a nanosecond becomes a second, every caching decision you will ever make stops being abstract."
+      },
+      "anatomy": {
+        "title": "Anatomy: hit, miss, capacity",
+        "summary": "The whole loop in one animation — look up, miss, pay the origin, install, and watch the hit ratio climb out of a cold start."
+      },
+      "eviction": {
+        "title": "Eviction: guessing what comes next",
+        "summary": "LRU, LFU, FIFO, CLOCK and a coin flip, all run on the same trace. An eviction policy is a bet about the future made from evidence about the past."
+      },
+      "locality": {
+        "title": "Locality is the whole game",
+        "summary": "Why skewed traffic makes caches look brilliant and a single table scan makes them look useless. The pattern matters more than the policy."
+      },
+      "write-policies": {
+        "title": "Writes: through, back, around",
+        "summary": "Where a write lands, when it reaches durable storage, and exactly what you lose when the power goes out mid-flight."
+      },
+      "invalidation": {
+        "title": "TTL, staleness, invalidation",
+        "summary": "Every cached value is a claim about the past. TTLs, explicit invalidation and versioned keys are three different ways to decide how wrong you are willing to be."
+      },
+      "thundering-herd": {
+        "title": "The thundering herd",
+        "summary": "One popular key expires and a thousand requests all decide to recompute it at once. Then switch on single-flight, early recompute and TTL jitter, and watch the origin survive."
+      },
+      "sharding": {
+        "title": "Sharding & consistent hashing",
+        "summary": "Add one node to a modulo-hashed cluster and you invalidate almost everything. A hash ring turns that catastrophe into a rounding error."
+      }
+    }
+  },
+  "viz": {
+    "transport": {
+      "play": "Play",
+      "pause": "Pause",
+      "prev": "Previous step",
+      "next": "Next step",
+      "restart": "Restart",
+      "speed": "Speed",
+      "step": "step {i} of {n}",
+      "timeline": "Timeline",
+      "reducedMotion": "Your system asks for reduced motion, so this starts paused. Stepping through works exactly the same."
+    },
+    "panel": {
+      "code": "Implementation",
+      "controls": "Parameters",
+      "metrics": "Metrics",
+      "reset": "Reset parameters",
+      "showCode": "Show code",
+      "hideCode": "Hide code"
+    },
+    "params": {
+      "policy": "Eviction policy",
+      "capacity": "Capacity",
+      "pattern": "Access pattern",
+      "requests": "Requests",
+      "seed": "Seed",
+      "concurrency": "Concurrent readers",
+      "ttl": "TTL",
+      "jitter": "TTL jitter",
+      "singleFlight": "Single-flight",
+      "earlyRecompute": "Early recompute",
+      "writePolicy": "Write policy",
+      "nodes": "Nodes",
+      "vnodes": "Virtual nodes per node",
+      "keys": "Keys",
+      "scheme": "Placement scheme",
+      "originLatency": "Origin latency",
+      "scale": "Scale",
+      "humanScale": "Human scale (1ns = 1s)",
+      "cacheTier": "Cache lives at",
+      "originTier": "Origin lives at"
+    },
+    "options": {
+      "policy": {
+        "lru": "LRU · least recently used",
+        "lfu": "LFU · least frequently used",
+        "fifo": "FIFO · first in, first out",
+        "clock": "CLOCK · second chance",
+        "random": "RANDOM · coin flip"
+      },
+      "pattern": {
+        "zipf": "Zipf · a few very hot keys",
+        "hotset": "Hot set · 80/20",
+        "uniform": "Uniform · no favourites",
+        "sequential": "Sequential · every key once",
+        "loop": "Loop · a cycle one key too big",
+        "scan": "Hot traffic, then a full scan"
+      },
+      "writePolicy": {
+        "through": "Write-through",
+        "back": "Write-back",
+        "around": "Write-around"
+      },
+      "scheme": {
+        "modulo": "hash % N",
+        "ring": "Consistent hash ring"
+      },
+      "tier": {
+        "l1": "L1 cache",
+        "l2": "L2 cache",
+        "ram": "Main memory",
+        "ssd": "NVMe SSD read",
+        "dc": "Same-datacenter RTT",
+        "hdd": "Disk seek (HDD)",
+        "continent": "Cross-continent RTT"
+      }
+    },
+    "metrics": {
+      "hitRatio": "hit ratio",
+      "hits": "hits",
+      "misses": "misses",
+      "evictions": "evictions",
+      "originCalls": "origin calls",
+      "originLoad": "origin load",
+      "staleReads": "stale reads",
+      "dirtySlots": "dirty",
+      "lost": "lost on crash",
+      "remapped": "keys remapped",
+      "p99": "p99",
+      "waiting": "waiting",
+      "served": "served",
+      "originPeak": "peak concurrent",
+      "speedup": "hit vs miss",
+      "cacheHit": "on a hit",
+      "cacheMiss": "on a miss"
+    },
+    "labels": {
+      "cache": "CACHE",
+      "origin": "ORIGIN",
+      "client": "CLIENT",
+      "empty": "empty",
+      "upcoming": "Request stream",
+      "recent": "Recent outcomes",
+      "hand": "hand",
+      "slot": "slot",
+      "key": "key",
+      "hit": "HIT",
+      "miss": "MISS",
+      "freq": "freq",
+      "refBit": "ref",
+      "waiting": "waiting"
+    },
+    "cacheEviction": {
+      "title": "Eviction policy on a live trace",
+      "caption": {
+        "start": "An empty {policy} cache with {capacity} slots. Nothing is cached yet, so the first requests all have to be paid for in full.",
+        "arrive": "A request for key {key} arrives. Look it up.",
+        "hit": {
+          "lru": "HIT on {key}. LRU moves it to the newest end — it just proved it is still wanted.",
+          "lfu": "HIT on {key}. Its counter rises to {freq}. LFU trusts lifetime totals, not recency.",
+          "clock": "HIT on {key}. CLOCK writes a single reference bit and reorders nothing — which is why real kernels can afford it."
+        },
+        "hitNoop": "HIT on {key}, and nothing is recorded. This policy will not remember that {key} was ever useful.",
+        "miss": "MISS on {key}. Someone now has to go and ask the origin — that round trip is the entire cost a cache exists to avoid.",
+        "evict": {
+          "lru": "Full. {key} has gone untouched the longest ({age} requests), so LRU evicts it to make room for {incoming}.",
+          "lfu": "Full. {key} was wanted only {freq} times, fewer than anything else resident, so LFU drops it for {incoming}.",
+          "fifo": "Full. {key} arrived first, so it leaves first. FIFO has no idea whether {key} is the hottest key in the cache.",
+          "random": "Full. {key} loses a coin flip. No metadata, no locks, no ordering — and harder to beat than it looks.",
+          "clock": "Full. The hand landed on {key} with its reference bit already at 0: no use since the last sweep, so it goes."
+        },
+        "clockSweep": "Slot {slot} holds {key} with its bit at 1. The hand clears it to 0 and moves on — one second chance, spent.",
+        "insert": "{key} comes back from the origin and is installed in slot {slot}.",
+        "done": "{hits} hits, {misses} misses — a {ratio}% hit ratio. Change the access pattern and the ranking of these policies changes with it."
+      }
+    },
+    "cacheStampede": {
+      "title": "One hot key expiring under load",
+      "caption": {
+        "hitAll": "All {readers} readers served from cache. {remaining} ticks of TTL left. Traffic is completely steady — remember that.",
+        "herd": "The TTL is gone, and all {readers} readers missed in the same tick. Every one of them started its own recomputation: {inFlight} calls now in flight, each taking {latency} ticks.",
+        "electOne": "Expired. One reader wins the right to recompute; the other {readers} minus one are parked on the same promise for {latency} ticks.",
+        "joined": "{readers} more readers arrive and find a recomputation already running, so they wait instead of duplicating it. {waiting} readers waiting, still one origin call.",
+        "landed": "The recomputation landed. {waiters} waiting readers are all answered from the single result, and the key is good for another {ttl} ticks.",
+        "refreshLanded": "The background refresh landed and quietly replaced the value. Nobody waited, nobody missed, and the key is good for another {ttl} ticks.",
+        "earlyRefresh": "Only {remaining} ticks of TTL left, so one of the {readers} readers volunteered to refresh in the background. It still got served the current value immediately.",
+        "done": "{originCalls} origin calls in total, peaking at {peak} at once, to serve {served} reads of a single key."
+      },
+      "axis": {
+        "load": "ORIGIN CALLS STARTED PER TICK · PEAK {peak}",
+        "inFlight": "IN FLIGHT"
+      }
+    },
+    "cacheLatency": {
+      "title": "The latency pyramid at human scale",
+      "caption": {
+        "intro": "Seven places a computer can fetch a byte from, on a log scale. Step down the list and watch the bar grow — then watch what happens to the human-scale numbers on the right.",
+        "tier": {
+          "l1": "L1 cache: about 1 nanosecond. At our scale, one second — a single heartbeat. Everything below is measured against this.",
+          "l2": "L2 cache: around 4ns, so four seconds. Still on the chip, still effectively free.",
+          "ram": "Main memory: around 100ns, which is nearly two minutes. A hundred times worse than L1 — and this is the memory everyone calls fast.",
+          "ssd": "A random read from an NVMe SSD: around 16µs. Four and a half hours. You have left the chip, and the numbers stop being cute.",
+          "dc": "A round trip to another machine in the same datacenter: around 0.5ms. Nearly six days. The network is not slow because of bandwidth — it is slow because of distance, queues and hops.",
+          "hdd": "A seek on a spinning disk: around 2ms. Over three weeks. This is why databases work so hard to turn random I/O into sequential I/O.",
+          "continent": "A round trip between continents: around 150ms. Nearly five years. No amount of clever engineering beats the speed of light; the only fix is to not make the trip."
+        },
+        "compareIntro": "Now the actual decision. Your cache sits at one tier and your origin at another, and the ratio between them — {speedup}× here — is the entire value of caching. Nothing else about your cache matters more than this number.",
+        "effective": "At a {percent}% hit ratio, the average request costs what the green bar shows: {saved}% cheaper than always going to the origin.",
+        "closing": "A hit is {speedup}× cheaper than a miss, which is worth real engineering. But notice the shape: going from 50% to 95% saves far more than going from 95% to 99%. Chasing the last few points of hit ratio is usually the wrong project.",
+        "sameBand": "Careful. Your cache and your origin are only {speedup}× apart, so caching between them costs memory, complexity and a whole class of staleness bugs while buying almost nothing. Caching pays when it crosses a tier boundary."
+      },
+      "axis": {
+        "human": "IF 1 NANOSECOND WERE 1 SECOND",
+        "real": "ACTUAL LATENCY, LOG SCALE",
+        "effective": "EFFECTIVE LATENCY · HIT RATIO {percent}%"
+      }
+    }
+  },
+  "footer": {
+    "builtWith": "Built with Next.js. No trackers, no accounts.",
+    "source": "Source"
+  },
+  "notFound": {
+    "title": "Nothing here",
+    "body": "That concept does not exist yet.",
+    "back": "Back to topics"
+  }
+}

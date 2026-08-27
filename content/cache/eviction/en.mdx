@@ -1,0 +1,157 @@
+The cache is full. A new key arrives. Something has to go.
+
+Which one?
+
+Phrased that way it sounds like a housekeeping detail. It is not. Choosing what
+to evict is choosing what you predict will be asked for again — and you have to
+predict it using nothing but what you have already seen. Every eviction policy
+is the same thing wearing different clothes: **a bet about the future, made from
+evidence about the past.**
+
+## The policy you cannot have
+
+There is an optimal answer. Bélády's algorithm, usually called MIN or OPT: evict
+the item that will be needed *furthest in the future*. It is provably optimal, no
+policy can beat it, and it is completely unimplementable, because it requires
+knowing the future.
+
+It is still the most useful policy there is, because it is the yardstick. When
+someone says LRU achieved a 72% hit ratio, the question that matters is what OPT
+would have achieved on the same trace. If OPT gets 75%, your policy is
+essentially perfect and you should go optimize something else. If OPT gets 96%,
+you are leaving a quarter of your traffic on the floor.
+
+## The four bets
+
+Switch the policy knob and watch what changes in the slots. The badge under each
+key is the *evidence* that policy keeps — and that badge is the entire
+difference between these algorithms.
+
+<Viz id="cacheEviction" />
+
+**LRU — recency.** Bets that what was touched most recently will be touched
+again. The evidence is a single timestamp per entry. This is the right bet
+astonishingly often, because real workloads have temporal locality: a user who
+just loaded their profile is about to load it again.
+
+**LFU — frequency.** Bets that what has been popular will stay popular. The
+evidence is a counter. Better than LRU when popularity is stable over long
+horizons, and worse in one specific and very common way: a key that was
+hammered once during an import job accumulates a huge count and then sits there,
+immortal and useless. That is **cache pollution**, and any real LFU needs a decay
+or windowing scheme to survive it.
+
+**FIFO — nothing at all.** Evicts in arrival order and never looks at accesses.
+The evidence is an insertion timestamp it never updates. Watch the hit captions
+under FIFO: a hit changes *nothing*. FIFO will cheerfully evict the hottest key
+in the cache because it happens to be the oldest resident.
+
+**CLOCK — one bit of recency.** This one exists for a reason that has nothing to
+do with hit ratios, and everything to do with concurrency. See below.
+
+**RANDOM — a coin flip.** No metadata, no ordering, no locks. Keep it in mind as
+a baseline: it is much harder to beat than it looks, and any policy that can only
+just beat random is not paying for its bookkeeping.
+
+## Why CLOCK exists
+
+Look at LRU's code again, on a hit:
+
+```
+const v = this.map.delete(key)
+this.map.set(key, v)     // move to the newest end
+```
+
+A **read** just performed two **writes** to shared structure. Under one thread
+that is free. Under sixty-four threads it is a mutex on the hottest path in your
+system, and the cache becomes the bottleneck it was installed to remove.
+
+CLOCK's answer: approximate. Give each slot one reference bit. A hit sets the bit
+to 1 — a single non-contended write, no reordering, no lock. When you need to
+evict, sweep a hand around the ring: if the bit is 1, clear it to 0 and move on
+(that entry gets a second chance); if it is already 0, evict it. Nothing has been
+used since the last sweep, so it is a reasonable stand-in for "least recently
+used".
+
+Select CLOCK in the figure and watch the hand. The extra frames where the hand
+clears bits and moves on are the algorithm's whole idea. This is not a toy:
+PostgreSQL's buffer manager uses a clock sweep with a small usage counter, and
+the Linux page cache is a two-list variant of the same trick.
+
+<Note>
+CLOCK is worse than LRU per unit of memory and better than LRU per unit of
+*contention*. That trade — accept a slightly worse decision to avoid
+synchronizing — reappears everywhere in systems work, and it is almost always
+the right trade at scale.
+</Note>
+
+## Break it on purpose
+
+Two experiments worth actually running in the figure above.
+
+### The loop that beats LRU to zero
+
+Choose the cyclic-loop pattern with LRU. The trace repeats a cycle exactly one
+key longer than the cache. Every key is evicted immediately before it is needed
+again, so LRU scores **zero hits** — not a poor ratio, *zero*.
+
+Now switch to RANDOM on the same pattern. It gets hits. Random beats
+sophisticated, decisively, because LRU's confident prediction is exactly
+anti-correlated with this workload. Any policy that always makes the same
+prediction can be made to fail always.
+
+### More cache, fewer hits
+
+Choose FIFO and the loop pattern, note the hit ratio, then increase capacity by
+one. Under the right trace the ratio goes *down*.
+
+This is **Bélády's anomaly**, and it is not a bug in the simulation. FIFO is not
+a *stack algorithm* — its contents at capacity `n` are not guaranteed to be a
+subset of its contents at capacity `n+1` — so growing the cache can genuinely
+reorder evictions for the worse. LRU cannot do this; it is a stack algorithm and
+more memory never hurts it.
+
+<Note kind="gotcha">
+Bélády's anomaly is the reason "we gave the cache more memory and the hit ratio
+dropped" is a real bug report and not a mistake. If you hear it, ask what the
+eviction policy is before you doubt the reporter.
+</Note>
+
+## What real systems actually run
+
+Nobody ships the textbook version, because exact LRU needs a lock and exact LFU
+needs a heap.
+
+- **Redis** does not implement true LRU. `allkeys-lru` samples a handful of keys
+  (`maxmemory-samples`, default 5) and evicts the worst one it saw. With a
+  sample of 5 the result is close enough to LRU to be indistinguishable in
+  practice, at a fraction of the bookkeeping. Redis 4.0 added `allkeys-lfu`,
+  using an 8-bit logarithmic counter with a decay period — that decay is exactly
+  the anti-pollution machinery LFU needs.
+- **PostgreSQL** uses clock sweep over shared buffers with a usage count that
+  saturates at a small number, so a buffer needs several sweeps of neglect before
+  it is evicted.
+- **Memcached** runs a segmented LRU: HOT, WARM and COLD queues with background
+  threads shuffling items between them, so a one-hit-wonder never gets to
+  displace a genuinely warm item.
+- **Linux** keeps active and inactive page lists with reference bits — a
+  two-handed CLOCK that resists exactly the sequential-scan pattern that
+  destroys plain LRU.
+- **S3-FIFO** (2023) went the other way and showed that a carefully staged
+  arrangement of plain FIFO queues beats LRU on a large body of production
+  traces, while keeping FIFO's lock-freedom. The oldest idea in the list, done
+  properly.
+
+Notice the pattern in that list. Every production system either **approximates**
+its policy to avoid synchronization, or **stages** it to resist pollution.
+Nobody implements the pure algorithm, and the reasons are always the same two.
+
+## What to take away
+
+- Every policy is a prediction. Name the prediction and you know when it fails.
+- OPT is unimplementable and is still the number you should compare against.
+- The access pattern decides the winner. There is no best policy, only a best
+  policy *for a trace*.
+- LRU's cost is a write on every read. At scale that, not the hit ratio, is what
+  picks your policy.
+- Beat RANDOM by a wide margin or stop paying for the metadata.

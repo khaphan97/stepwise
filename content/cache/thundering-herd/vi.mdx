@@ -1,0 +1,155 @@
+Traffic đều đặn. Không có gì trong tải thay đổi. Rồi đột nhiên database origin
+của bạn nhận một nghìn query giống hệt nhau trong cùng một millisecond.
+
+Đó là thundering herd, và rất đáng nói chính xác về nguyên nhân, bởi nguyên nhân
+không phải là traffic. Nguyên nhân là **cache của bạn vừa biến một nghìn người
+đọc thành một nghìn người ghi, vào đúng thời điểm do chính nó chọn.**
+
+## Xem cú spike tới
+
+Ở dưới là một key hot duy nhất. Một luồng reader đều đặn, mỗi tick đúng bằng
+nhau, cùng hỏi một thứ. Hãy nhìn thanh TTL cạn dần, rồi nhìn cái chart dưới cùng
+vào lúc nó chạm không.
+
+<Viz id="cacheStampede" />
+
+Chart đó là số lượt gọi origin được khởi động trong mỗi tick. Gần như suốt cả
+lượt chạy nó trống trơn: mọi reader đều được phục vụ từ cache và origin không hề
+nghe tin từ ai. Rồi TTL hết hạn, và:
+
+- mọi reader đều miss, vì tất cả đều muốn đúng cái key vừa hết hạn;
+- mọi reader tự mình kết luận rằng nó phải đi tính lại giá trị;
+- lượt tính lại mất nhiều hơn một tick, nên đám reader của tick *tiếp theo* cũng
+  miss và *cũng* khởi động lượt tính lại riêng của chúng.
+
+Điểm cuối cùng đó mới là thứ biến chuyện này thành một cơn stampede thay vì một
+cái gợn nhỏ. Đống việc không chỉ nhảy vọt, nó **tiếp tục phình ra suốt toàn bộ
+thời gian tính lại**. Hãy kéo núm origin latency lên và xem cú spike vừa rộng ra
+vừa cao lên cùng lúc. Ở đây một origin chậm không chỉ là chậm; sự chậm chính là
+bộ khuếch đại.
+
+<Note kind="prod">
+Đây là hình dạng của rất nhiều sự cố kiểu "database sập mà không hiểu vì sao".
+Request rate trên dashboard: phẳng. QPS của database: một bức tường dựng đứng.
+Hai đồ thị trông như không liên quan, và đó là lý do người ta bỏ sót nguyên nhân.
+Ngòi nổ là một cái TTL, và TTL thì không nằm trên dashboard của bạn.
+</Note>
+
+## Cách một: single-flight
+
+Bật single-flight lên rồi chạy lại.
+
+Ý tưởng là lượng phối hợp nhỏ nhất có thể: giữ một map các lượt tính lại đang
+chạy, khoá theo cache key. Reader đầu tiên miss sẽ khởi động công việc và đặt
+promise của nó vào map. Mọi reader tới sau đều thấy promise đã có ở đó và **chờ
+nó thay vì làm trùng**.
+
+```
+const running = inFlight.get(key)
+if (running) return running     // toàn bộ bản sửa nằm ở đây
+```
+
+Chart sụp từ một bức tường xuống còn một cái cột. Một lượt gọi origin cho mỗi lần
+hết hạn, bất kể có mười hay mười nghìn reader đang chờ. Chỉ số đỉnh đồng thời
+tụt về 1.
+
+Cái giá thì rất thật và đáng gọi tên: những reader đó vẫn *phải chờ*. Latency của
+lô request đó là toàn bộ thời gian tính lại, và nếu lượt tính lại mất 400ms thì
+vài trăm request vừa mất 400ms. Bạn đã biến một vấn đề về tải thành một vấn đề về
+latency — một cuộc đổi rất đáng, nhưng vẫn là một cuộc đổi.
+
+<Note kind="gotcha">
+Single-flight có phạm vi trong một process. Mười instance ứng dụng, mỗi cái
+single-flight nội bộ, cho bạn mười lượt gọi origin chứ không phải một. Muốn còn
+một thì cần đặt lock trong chính cache dùng chung — `SET key lock NX EX 5`, ai
+thắng thì người đó tính lại — và giờ bạn có một distributed lock, kèm theo mọi
+hệ quả: nó cần TTL, người giữ lock có thể chết, và phương án dự phòng phải là
+"trả dữ liệu cũ" chứ không phải "chờ mãi".
+</Note>
+
+## Cách hai: đừng bao giờ hết hạn khi vẫn có người đang xem
+
+Tắt single-flight, bật early recompute, rồi xem lại.
+
+Cách này đánh vào vấn đề sớm hơn một bước. Thay vì phối hợp cả đám đông vào đúng
+lúc hết hạn, hãy sắp xếp sao cho thời điểm hết hạn không bao giờ tới. Khi một giá
+trị gần cuối TTL, thỉnh thoảng có một reader tình nguyện đi refresh nó *ở nền*,
+trong khi bản thân nó vẫn được trả ngay giá trị hiện tại vẫn còn hợp lệ.
+
+```
+if (hit && shouldRefreshEarly(hit)) {
+  void refreshInBackground(key)   // lưu ý: không await
+}
+if (hit) return hit               // không ai phải chờ
+```
+
+Giờ không có gì spike và không ai phải chờ. Chart chỉ hiện một cột lẻ ở nơi có
+một lượt refresh diễn ra âm thầm ở nền. Chỉ số đang chờ giữ ở không suốt cả lượt
+chạy.
+
+Cơ chế người ta thường dùng ở đây là probabilistic early expiration — cách XFetch
+trong bài *Optimal Probabilistic Cache Stampede Prevention* của Vattani,
+Chierichetti và Lowenstein — trong đó mỗi reader tự rút một số ngẫu nhiên có
+trọng số theo độ đắt của lượt tính lại gần nhất và độ gần hết hạn. Việc rút số độc
+lập khiến các lượt refresh tự dàn ra mà không cần phối hợp gì cả, và đó chính là
+tính chất giúp nó hoạt động được trên nhiều process.
+
+Hãy bật cả hai cách. Single-flight chặn thiệt hại khi vì lý do nào đó một lượt
+refresh bị bỏ sót; early recompute làm cho chuyện đó gần như không xảy ra. Tổ hợp
+này là hình dáng mà một tầng cache production nên có cho bất cứ thứ gì đắt đỏ.
+
+## Cách ba: đừng đồng bộ hoá các TTL của bạn
+
+Giờ tới failure mode mà không ai thấy trước.
+
+Deploy một service, warm cache, và mọi key được ghi trong phút đầu tiên đó đều
+nhận cùng một TTL. Một giờ sau, tất cả chúng hết hạn *trong cùng một giây*. Đây
+không còn là một key hot stampede nữa — đây là mọi key trong cache của bạn
+stampede cùng lúc, và single-flight không giúp được, vì mỗi key thật sự cần đúng
+một lượt tính lại.
+
+Bản sửa là một dòng, và nó nên có mặt trong mọi lệnh ghi cache bạn từng viết:
+
+```
+ttl = BASE_TTL + random(0, BASE_TTL * 0.1)
+```
+
+Jitter. Hãy bật núm jitter trong hình và xem các thời điểm hết hạn thôi xếp thẳng
+hàng. Nó không tốn gì, không thể làm sai, và nó chặn hẳn một lớp sự cố tương quan.
+Ghi cache, backoff khi retry, lịch cron, chu kỳ health check — bất cứ thứ gì mà
+nhiều máy cùng làm theo đồng hồ đều cần jitter, vì đúng một lý do như thế.
+
+<Note>
+Nguyên lý chung phía sau cả ba cách sửa: **những tác nhân độc lập cùng đi tới một
+kết luận vào cùng một thời điểm chính là một bộ nhân tải.** TTL của cache là một
+primitive đồng bộ hoá mà bạn không biết là mình đã cài. Retry storm, reconnect
+storm và cron dồn cục đều là cùng một con bug đội mũ khác nhau, và chúng dùng
+đúng ba liều thuốc như nhau — phối hợp (single-flight), đi trước (refresh sớm),
+hoặc phá tương quan (jitter).
+</Note>
+
+## Trả dữ liệu cũ vẫn hơn không trả gì
+
+Còn một quyết định nữa, và nó là quyết định về sản phẩm hơn là về kỹ thuật.
+
+Khi một giá trị đã hết hạn mà lượt tính lại chưa xong, bạn có hai lựa chọn: bắt
+reader chờ dữ liệu mới, hoặc đưa họ giá trị cũ rồi refresh sau lưng họ. HTTP đã có
+một header cho việc này từ 2010 — `stale-while-revalidate` — và Next.js,
+Cloudflare, Varnish, Nginx đều cài một dạng nào đó của nó.
+
+Với số dư ngân hàng, hãy chờ. Với danh sách sản phẩm, số follower, một feed gợi ý,
+một trang đã render — hãy đưa ngay bản cũ tám giây tuổi. Gần như mọi lượt đọc
+trong gần như mọi sản phẩm đều thuộc nhóm thứ hai, và đối xử với chúng như nhóm
+thứ nhất chính là cách bạn có một hệ thống đúng về kỹ thuật nhưng cảm giác thì
+chậm.
+
+## Cần nhớ
+
+- Stampede do TTL gây ra, không phải do traffic. Tải phẳng, spike dựng đứng.
+- Latency của origin là bộ khuếch đại: tính lại càng chậm thì đống việc càng lớn.
+- Single-flight biến N lượt gọi origin thành một, và biến vấn đề tải thành vấn đề
+  latency. Nó chỉ có phạm vi trong một process, trừ khi bạn làm nó phân tán.
+- Refresh sớm ở nền khiến thời điểm hết hạn không bao giờ tới, nên không ai chờ.
+- Hãy jitter mọi TTL bạn ghi. Một dòng, mất hẳn một lớp lỗi tương quan.
+- Hãy quyết định có ý thức: một câu trả lời cũ ngay bây giờ có hơn một câu trả lời
+  mới lát nữa không. Thường là có.

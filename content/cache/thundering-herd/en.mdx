@@ -1,0 +1,157 @@
+Traffic is constant. Nothing about the load changes. And your origin database
+suddenly takes a thousand identical queries in the same millisecond.
+
+That is the thundering herd, and it is worth being precise about the cause,
+because the cause is not the traffic. It is that **your cache turned a thousand
+readers into a thousand writers, at a moment of its own choosing.**
+
+## Watch the spike arrive
+
+Below, one hot key. A steady stream of readers, the same number every tick,
+asking for the same thing. Watch the TTL bar drain, and watch the bottom chart
+when it hits zero.
+
+<Viz id="cacheStampede" />
+
+The chart is origin calls started per tick. For most of the run it is empty:
+every reader is served from cache and the origin never hears from anyone. Then
+the TTL expires, and:
+
+- every reader misses, because they all wanted the one key that just expired;
+- every reader independently concludes it must recompute the value;
+- the recomputation takes longer than one tick, so the *next* tick of readers
+  also misses and *also* starts its own recomputation.
+
+That last point is what makes it a stampede rather than a blip. The pile does
+not just spike, it **keeps growing for the entire duration of the recomputation**.
+Raise the origin latency knob and watch the spike get wider and taller at the
+same time. A slow origin is not merely slow here; slowness is the amplifier.
+
+<Note kind="prod">
+This is the shape of a great many "the database fell over and we don't know why"
+incidents. Request rate on the dashboard: flat. Database QPS: a vertical wall.
+The two graphs look unrelated, which is why the cause gets missed. The trigger
+was a TTL, and TTLs are not on your dashboard.
+</Note>
+
+## Fix one: single-flight
+
+Turn on single-flight and run it again.
+
+The idea is the smallest possible amount of coordination: keep a map of
+recomputations currently in progress, keyed by cache key. The first reader to
+miss starts the work and puts its promise in the map. Every subsequent reader
+finds the promise already there and **awaits it instead of duplicating it**.
+
+```
+const running = inFlight.get(key)
+if (running) return running     // the entire fix
+```
+
+The chart collapses from a wall to a single bar. One origin call per expiry,
+regardless of whether ten readers or ten thousand were waiting. The peak
+concurrency metric drops to 1.
+
+The cost is honest and worth naming: those readers still *wait*. Latency for
+that batch is the full recomputation time, and if the recompute takes 400ms then
+several hundred requests just took 400ms. You converted a load problem into a
+latency problem — a very good trade, but a trade.
+
+<Note kind="gotcha">
+Single-flight is per-process. Ten application instances with in-process
+single-flight give you ten origin calls, not one. To get one you need the lock
+in the shared cache itself — `SET key lock NX EX 5`, whoever wins recomputes —
+and now you have a distributed lock, with everything that implies: it needs a
+TTL, the holder can die, and the fallback has to be "serve stale" rather than
+"wait forever".
+</Note>
+
+## Fix two: never expire while anyone is watching
+
+Turn off single-flight, turn on early recompute, and watch again.
+
+This attacks the problem one step earlier. Instead of coordinating the crowd at
+the moment of expiry, arrange for the expiry never to arrive. As a value nears
+the end of its TTL, a reader occasionally volunteers to refresh it *in the
+background* while being served the current, still-valid value immediately.
+
+```
+if (hit && shouldRefreshEarly(hit)) {
+  void refreshInBackground(key)   // note: not awaited
+}
+if (hit) return hit               // nobody waits
+```
+
+Now nothing spikes and nobody waits. The chart shows an occasional single bar
+where a refresh happened quietly in the background. The waiting metric stays at
+zero for the whole run.
+
+The mechanism people usually reach for here is probabilistic early expiration —
+the XFetch approach from Vattani, Chierichetti and Lowenstein's *Optimal
+Probabilistic Cache Stampede Prevention* — where each reader independently
+draws a random number weighted by how expensive the last recomputation was and
+how close expiry is. Independent random draws mean the refreshes spread
+themselves out with no coordination whatsoever, which is the property that makes
+it work across many processes.
+
+Turn both mitigations on. Single-flight bounds the damage when a refresh is
+somehow missed; early recompute means it almost never is. This combination is
+what a production cache layer should look like for anything expensive.
+
+## Fix three: stop synchronizing your TTLs
+
+Now the failure mode nobody sees coming.
+
+Deploy a service, warm the cache, and every key written in that first minute
+gets the same TTL. One hour later they all expire *in the same second*. It is
+not one hot key stampeding any more — it is every key in your cache stampeding
+at once, and single-flight does not help, because each key legitimately needs
+exactly one recomputation.
+
+The fix is a one-line change and it belongs in every cache write you ever make:
+
+```
+ttl = BASE_TTL + random(0, BASE_TTL * 0.1)
+```
+
+Jitter. Turn the jitter knob on in the figure and watch the expiry moments stop
+lining up. It costs nothing, it is impossible to get wrong, and it prevents an
+entire class of correlated outage. Cache writes, retry backoff, cron schedules,
+health check intervals — anything that many machines do on a timer needs jitter,
+for exactly the same reason.
+
+<Note>
+The general principle behind all three fixes: **independent actors reaching the
+same conclusion at the same instant is a load multiplier.** A cache TTL is a
+synchronization primitive you did not know you had installed. Retry storms,
+reconnect storms and cron pile-ups are the same bug wearing different hats, and
+they take the same three medicines — coordinate (single-flight), pre-empt
+(refresh early), or decorrelate (jitter).
+</Note>
+
+## Serving stale beats serving nothing
+
+One more decision, and it is a product decision rather than a technical one.
+
+When a value has expired and the recomputation has not finished, you have two
+options: make the reader wait for fresh data, or hand them the old value and
+refresh behind their back. HTTP has had a header for this since 2010 —
+`stale-while-revalidate` — and Next.js, Cloudflare, Varnish and Nginx all
+implement some form of it.
+
+For a bank balance, wait. For a product listing, a follower count, a
+recommendation feed, a rendered page — hand over the eight-second-old copy
+instantly. Almost every read in almost every product is in the second category,
+and treating it like the first is how you end up with a technically correct
+system that feels slow.
+
+## What to take away
+
+- The stampede is caused by a TTL, not by traffic. Constant load, vertical spike.
+- Origin latency is the amplifier: a slower recompute means a bigger pile.
+- Single-flight turns N origin calls into one, and a load problem into a latency
+  problem. It is per-process unless you make it distributed.
+- Early background refresh means expiry never arrives, so nobody waits at all.
+- Jitter every TTL you write. One line, whole class of correlated failure gone.
+- Decide deliberately whether a stale answer now beats a fresh answer later. It
+  usually does.

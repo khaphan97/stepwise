@@ -1,0 +1,126 @@
+Light travels about 30 centimetres in a nanosecond.
+
+That is not a fun fact, it is the constraint the whole memory hierarchy is built
+around. A signal cannot cross a 5cm chip and come back in under a third of a
+nanosecond no matter how much money you spend, and a packet cannot cross the
+Atlantic and back in under about 60ms. Every layer of caching in every computer
+you have ever used exists because of that number.
+
+The trouble is that nanoseconds and milliseconds both sound small. They differ
+by a factor of a million, and no one has intuition for that. So let us fix the
+intuition first: **scale one nanosecond up to one second** and read the same
+table again.
+
+## The same seven numbers, in human time
+
+<Viz id="cacheLatency" />
+
+Stepping down that list is the single most useful thing you can memorise about
+computers. Not the exact figures — they move with every hardware generation —
+but the *shape*: the jumps are not gentle. Between adjacent tiers you routinely
+cross two or three orders of magnitude.
+
+Read those human-scale numbers once more:
+
+- L1 cache — **one second.**
+- Main memory — **two minutes.** This is what "fast" usually means.
+- An SSD read — **half a day.**
+- A call to a service in the same datacenter — **the best part of a week.**
+- A round trip to another continent — **about five years.**
+
+If a function call is a heartbeat, then calling a microservice in the same
+building is a working week, and calling one in Frankfurt from São Paulo is a
+degree course. When you write `await fetch(...)` you are not doing something
+mildly slower than a local computation. You are doing something *categorically*
+different, and the only real fix is to not do it again.
+
+## Why the hierarchy exists at all
+
+Nobody would design this on purpose. It exists because speed, capacity and cost
+cannot be optimised together:
+
+- **Fast memory is physically small.** SRAM (your L1) costs six transistors per
+  bit and must sit within a few millimetres of the execution units, because of
+  the 30cm-per-nanosecond limit. You cannot have gigabytes of it.
+- **Big memory is far away.** DRAM is one transistor and one capacitor per bit,
+  so it is cheap and dense — but it lives off-chip, needs refreshing, and every
+  access is a trip across a bus.
+- **Persistent memory is far away and mechanical, or at least block-oriented.**
+- **Shared memory is on another machine**, and now you are paying for the speed
+  of light plus a network stack plus somebody else's queue.
+
+So the industry builds a pyramid: tiny and instant at the top, vast and slow at
+the bottom, and every layer caching the layer beneath it. Your CPU does it in
+hardware without asking you. Your OS does it with the page cache. Your database
+does it with a buffer pool. You are simply adding one more storey to a building
+that is already eight storeys tall.
+
+## The one rule worth memorising
+
+Set the two tier knobs in the figure to the same value and read the final
+caption. The speedup collapses, and the sim tells you to stop.
+
+That is the rule:
+
+> **A cache only pays when it crosses a tier boundary.**
+
+Caching a memory read in memory buys you nothing and costs you a staleness bug.
+Caching a same-datacenter call in local memory buys you 5,000×, and is worth
+considerable engineering. Caching a cross-continent call anywhere closer buys you
+a million-fold, which is the entire business model of every CDN.
+
+Before you add a cache, name the two tiers. If you cannot name a boundary being
+crossed, you are not building a cache, you are building a bug with a hit-ratio
+dashboard.
+
+## You already run more caches than you think
+
+A single uncached HTTP request to a typical web app passes through, roughly in
+order:
+
+1. the browser's HTTP cache, and its DNS cache
+2. a CDN edge node
+3. the load balancer's connection reuse (a TLS handshake avoided is a round trip
+   avoided)
+4. your app's in-process memoisation
+5. Redis or Memcached
+6. the database's query plan cache
+7. the database's buffer pool
+8. the OS page cache
+9. the disk controller's own cache
+10. and, throughout, three levels of CPU cache
+
+Ten layers, most of which you did not write and cannot see. This matters for
+debugging: when something is inexplicably fast, one of these hit; when something
+is inexplicably slow, one of them missed; and when something is inexplicably
+*wrong*, one of them is serving you a value from the past.
+
+## What a cache costs
+
+It is not free, and the price is not mainly memory.
+
+- **Staleness.** You now have two copies of the truth, and they will disagree.
+  Deciding how much disagreement is acceptable is a product decision that gets
+  handed to whoever wrote the cache, usually by accident.
+- **A new failure mode.** The cache can be down, full, slow, or — worst —
+  *empty*, right when you need it most. A cold cache under peak load is a
+  well-known way to lose a service.
+- **Debugging surface.** "It works on my machine" and "it worked ten minutes
+  ago" are both usually a cache.
+- **A load multiplier.** As the thundering-herd page shows, a cache can convert
+  steady traffic into a synchronised spike. It has to be designed not to.
+
+None of that is an argument against caching. It is an argument for caching
+*deliberately*: know the boundary you are crossing, know what stale means for
+this data, and know what happens the moment the cache is empty.
+
+## What to take away
+
+- Distance is latency, and the constant is 30cm per nanosecond.
+- Adjacent tiers of storage differ by 10× to 1000×. Learn the shape, not the
+  digits.
+- Scale to human time when reasoning about it: memory is two minutes, a network
+  hop is a week.
+- Cache across a tier boundary or do not cache.
+- You already have ten layers of caching. Yours is the eleventh, and the only one
+  whose correctness is your problem.

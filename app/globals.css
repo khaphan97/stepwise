@@ -1,0 +1,161 @@
+@import "tailwindcss";
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   Design tokens — "oscilloscope"
+
+   One near-black ground, one accent hue per topic. The accent is injected as
+   --accent by the topic layout, so every viz component can glow in its topic's
+   color without knowing which topic it is in.
+   ──────────────────────────────────────────────────────────────────────────── */
+
+@theme {
+  --color-void: #06080b;
+  --color-ground: #0a0e13;
+  --color-surface: #10161d;
+  --color-raised: #161e27;
+  --color-line: #1e2833;
+  --color-line-bright: #2b3846;
+
+  --color-ink: #e6edf3;
+  --color-ink-dim: #9aa9b8;
+  --color-ink-faint: #5f6e7d;
+
+  --color-cache: #22d3ee;
+  --color-database: #f0a02a;
+  --color-dsa: #4ade80;
+  --color-security: #fb7185;
+
+  --color-hit: #34d399;
+  --color-miss: #f87171;
+  --color-warn: #fbbf24;
+  --color-dirty: #c084fc;
+
+  --font-sans: var(--font-inter, ui-sans-serif), system-ui, sans-serif;
+  --font-mono: var(--font-mono-face, ui-monospace), "SF Mono", "Cascadia Mono", Menlo, monospace;
+
+  --ease-snap: cubic-bezier(0.2, 0.9, 0.15, 1);
+}
+
+:root {
+  --accent: var(--color-cache);
+  --accent-soft: color-mix(in oklab, var(--accent) 18%, transparent);
+  --accent-line: color-mix(in oklab, var(--accent) 42%, transparent);
+}
+
+[data-topic="cache"] { --accent: var(--color-cache); }
+[data-topic="database"] { --accent: var(--color-database); }
+[data-topic="dsa"] { --accent: var(--color-dsa); }
+[data-topic="security"] { --accent: var(--color-security); }
+
+html {
+  color-scheme: dark;
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: var(--color-void);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* Faint engineering-paper grid. Sits behind everything, never scrolls away. */
+.bg-grid {
+  background-image:
+    linear-gradient(to right, var(--color-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--color-line) 1px, transparent 1px);
+  background-size: 44px 44px;
+  mask-image: radial-gradient(ellipse 90% 70% at 50% 0%, #000 30%, transparent 100%);
+}
+
+/* Accent-colored glow for the element the animation is currently touching. */
+.glow {
+  filter: drop-shadow(0 0 6px var(--accent-line));
+}
+.glow-strong {
+  filter: drop-shadow(0 0 3px var(--accent)) drop-shadow(0 0 14px var(--accent-line));
+}
+
+.numeric {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+
+*:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+::selection {
+  background: var(--accent-soft);
+  color: var(--color-ink);
+}
+
+/* Respect the OS setting: sims still work, they just stop auto-animating. */
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+}
+
+/* Thin, dark scrollbars so the code panel doesn't get a bright gutter. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-line-bright) transparent;
+}
+::-webkit-scrollbar { width: 9px; height: 9px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+  background: var(--color-line-bright);
+  border-radius: 99px;
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   Scrubbers. One class for the timeline and every range knob, so dragging a
+   parameter feels identical to dragging the timeline.
+   ──────────────────────────────────────────────────────────────────────────── */
+
+.scrub {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 18px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.scrub::-webkit-slider-runnable-track {
+  height: 3px;
+  border-radius: 99px;
+  background: var(--color-line-bright);
+}
+.scrub::-moz-range-track {
+  height: 3px;
+  border-radius: 99px;
+  background: var(--color-line-bright);
+}
+
+.scrub::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 11px;
+  height: 11px;
+  margin-top: -4px;
+  border-radius: 99px;
+  background: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--accent) 22%, transparent);
+  transition: box-shadow 120ms var(--ease-snap);
+}
+.scrub::-moz-range-thumb {
+  width: 11px;
+  height: 11px;
+  border: none;
+  border-radius: 99px;
+  background: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--accent) 22%, transparent);
+}
+
+.scrub:hover::-webkit-slider-thumb,
+.scrub:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 5px color-mix(in oklab, var(--accent) 26%, transparent);
+}
